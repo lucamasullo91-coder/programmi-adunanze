@@ -11,7 +11,7 @@ Lo usano Luca (proprietario) e alcuni fratelli che compilano i programmi. Sezion
 - **Programmi adunanze** — infrasettimanale e fine settimana. Chi compila inserisce solo i nomi.
 - **Turnazione reparti** — uscieri, audio/video, letteratura, territori, più le pulizie (lette dal Programma pulizie).
 - **Programma pulizie** — per anno teocratico (settembre–agosto), chiave `pulizie:AAAA`.
-- **Comitive**, **Espositori (OEM)**, **Sondaggio disponibilità**, **Bacheca**, **Pronto per WhatsApp**.
+- **Comitive**, **Espositori (OEM)**, **Sondaggio disponibilità**, **Bacheca**, **Pronto per WhatsApp**, **Appuntamenti discorsi pubblici**.
 
 Struttura del repository:
 
@@ -77,7 +77,7 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   Parti: «Sei in programma per la sezione X (come studente/assistente)» e sotto la parte come sulla guida (numero, titolo nel
   colore della sezione, minuti, ambito, riferimento, tema), poi «Alle HH:MM» (orario della parte). Nella fascia l'orario dell'adunanza.
 - Colori: Comitive Efficaci.
-  Audio/Video viola, Uscieri grigio, Letteratura e territori Efficaci, Pulizie azzurro #2E75B5, Espositori #2F7F8C.
+  Discorso pubblico fuori viola #521F46, Audio/Video viola, Uscieri grigio, Letteratura e territori Efficaci, Pulizie azzurro #2E75B5, Espositori #2F7F8C.
 - Prima di aggiungere un nuovo tipo di impegno Luca ne decide l'aspetto.
 
 ### Turnazione reparti
@@ -111,6 +111,23 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 - **Tabella informazioni**: nelle comitive dei gruppi della domenica niente date (si tengono tutte le domeniche): solo gruppi, orario, luogo.
   Le date compaiono («Solo …») solo se quella formazione non vale per tutto il mese. In fondo una riga solo per le domeniche senza
   comitiva (di tutti o di alcuni gruppi), con il motivo della settimana se c'è (assemblea, congresso). Nessuna sezione di analisi nel portale.
+
+### Appuntamenti discorsi pubblici
+- Dati nella scheda «Discorsi» del Foglio (una riga per appuntamento, storico compreso); elenco schemi (`discorsi:schemi`: numero, tema,
+  immagini incluse), congregazioni, campi in più e promemoria (`discorsi:impostazioni`), email e consensi dei nostri oratori (`discorsi:contatti`).
+- Chi scrive: Luca e i ruoli del reparto «Appuntamenti discorsi pubblici» (colonna in «RUOLI NEI REPARTI»). Chi compila il fine settimana
+  vede il calendario in sola lettura, senza contatti né analisi. Telefono ed email degli oratori: solo chi scrive.
+- **Una sola fonte:** oratore, congregazione, schema, tema e cantico iniziale degli oratori in visita si scrivono solo qui;
+  programma del fine settimana, pubblicazione, bacheca e immagini WhatsApp li leggono con `valoriProgramma_()`; nei Programmi adunanze
+  quei campi non si modificano (`bloccati`). Un solo oratore in visita per settimana (gli altri «Annullato»).
+- Calendario per anno teocratico: una riga per adunanza del fine settimana dal Calendario del portale (sabato fino a dicembre 2026,
+  domenica dal 2027); le settimane senza adunanza mostrano l'evento.
+- Nostri oratori in uscita: impegno «Discorso pubblico» viola in bacheca; esclusi da uscieri e audio/video come chi ha una parte
+  se il discorso è lo stesso giorno della nostra adunanza e gli orari distano meno di 2 ore e mezza.
+- Promemoria: email (dal Gmail di Luca, nome «Portale congregazione») ai soli oratori con consenso, alle scadenze scelte (30/15/7/3),
+  dall'attivatore dei 15 minuti, una volta al giorno dopo l'ora scelta; agli altri il riquadro «Promemoria di oggi» con il tasto WhatsApp.
+- Analisi (Luca e reparto): storico per schema con date gg/mm/aaaa e oratore, schemi ripetuti nell'anno, stesso oratore/stesso schema,
+  oratori frequenti, schemi mai fatti, scambi per congregazione, uscite per oratore.
 
 ### Avvisi Telegram (solo a Luca)
 - Giorno dell'adunanza alle 9:00: «Promemoria turni reparti» con le immagini di tutti i reparti, poi presidente e Audio/Video · prove.

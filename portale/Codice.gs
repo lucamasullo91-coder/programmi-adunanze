@@ -97,7 +97,7 @@ function valori_(nome) {
   }
   return MEMO_[nome];
 }
-function dimentica_(nome) { delete MEMO_[nome]; if (nome === FOGLIO) { delete MEMO_.persone; delete MEMO_.sondaggi; } if (nome === 'Sondaggi') delete MEMO_.sondaggi; if (nome === 'Impostazioni') { delete MEMO_.pulizie; delete MEMO_.postazioni; } if (nome === 'Accessi') try { CacheService.getScriptCache().remove('accessi'); } catch (e) {} }
+function dimentica_(nome) { delete MEMO_[nome]; if (nome === FOGLIO) { delete MEMO_.persone; delete MEMO_.sondaggi; } if (nome === 'Sondaggi') delete MEMO_.sondaggi; if (nome === 'Impostazioni') { delete MEMO_.pulizie; delete MEMO_.postazioni; } if (nome === 'Discorsi') { delete MEMO_.discorsi; delete MEMO_.valDis; } if (nome === 'Impostazioni') { delete MEMO_.dsSchemi; delete MEMO_.valDis; } if (nome === 'Accessi') try { CacheService.getScriptCache().remove('accessi'); } catch (e) {} }
 
 /* ───────────────────────── Accessi ───────────────────────── */
 
@@ -213,6 +213,7 @@ function portale(k) {
   try { out.io.wa = waQualcosa_(waVede_(io)); } catch (e) { out.io.wa = false; }
   try { out.io.gruppo = gruppoGuidato_(io); } catch (e) { out.io.gruppo = ''; }
   try { out.io.pulizie = puoPulizie_(io); } catch (e) { out.io.pulizie = false; }
+  try { out.io.discorsi = livelloDiscorsi_(io); } catch (e) { out.io.discorsi = ''; }
   out.sondaggi = sondaggiPer_(io.id);
   if (!io.ambiti.length) return out; // solo sondaggio
   const sh = SpreadsheetApp.getActive().getSheetByName(FOGLIO);
@@ -1265,6 +1266,7 @@ function partiProgrammi_(mese) {
     if (ids && ids.length === 1) parti.push({ adunanza_id: x.ad, assegnata_id: ids[0], effettiva_id: null, codice: x.codice });
     else ignote.push({ adunanza_id: x.ad, nome: nome, codice: x.codice, doppi: ids || [] });
   });
+  partiDiscorsi_(mese).forEach((x) => parti.push(x));
   return { parti: parti, ignote: ignote, errore: '' };
 }
 
@@ -1720,11 +1722,11 @@ function pa_stato(k) {
   const io = richiedi_(k);
   const ruolo = ruoloProgrammi_(io);
   const ss = foglioProgrammi_();
-  const valori = coppie_(ss.getSheetByName('Programma'));
+  const valori = valoriProgramma_(ss);
   const p = persone_().find((x) => x.id === io.id) || {};
   const conReparti = !!(io.tutto || p.nominato);
   return { email: io.nome, ruolo: ruolo, impostazioni: coppie_(ss.getSheetByName('Impostazioni')), valori: valori, podio: podioPerProgramma_(valori),
-    conReparti: conReparti, reparti: conReparti ? repartiPerProgramma_(false) : {}, senzaWA: true, cal: (io.tutto && migraDateProgramma_(valori), calendarioProgramma_()) };
+    conReparti: conReparti, reparti: conReparti ? repartiPerProgramma_(false) : {}, senzaWA: true, bloccati: bloccatiDiscorsi_(), cal: (io.tutto && migraDateProgramma_(valori), calendarioProgramma_()) };
 }
 function pa_salva(k, chiave, valore) {
   const io = richiedi_(k);
@@ -1733,6 +1735,7 @@ function pa_salva(k, chiave, valore) {
   const fine = /-fs[-:]/.test(chiave);
   const ok = ruolo === 'tutto' || (ruolo === 'fs' && fine) || (ruolo === 'inf' && !fine && /-inf[-:]/.test(chiave));
   if (!ok) throw new Error('Non puoi modificare questa parte');
+  if (valoriDiscorsi_()[chiave] !== undefined) throw new Error('Questo dato viene da «Appuntamenti discorsi pubblici»: si cambia lì.');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = foglioProgrammi_().getSheetByName('Programma');
@@ -1853,6 +1856,8 @@ function nomePul_(v) { if (!v) return '—'; if (String(v).indexOf('txt:') === 0
 function inviiWhatsApp(e) {
   if (!e || typeof e !== 'object' || !e.triggerUid) return; // parte solo dall'attivatore, non dalla pagina
   const p = PropertiesService.getUserProperties();
+  // promemoria email dei discorsi: non dipendono da Telegram
+  try { promemoriaDiscorsi_(p, Utilities.formatDate(new Date(), 'Europe/Rome', 'yyyy-MM-dd'), new Date()); } catch (err) { console.error('promemoria discorsi: ' + err.message); }
   if (!p.getProperty('TELEGRAM_TOKEN') || !p.getProperty('TELEGRAM_CHAT')) return;
   const A = avvisiImpostati_(), chat = p.getProperty('TELEGRAM_CHAT'), adesso = new Date();
   const oggi = Utilities.formatDate(adesso, 'Europe/Rome', 'yyyy-MM-dd');
@@ -2107,7 +2112,7 @@ function oem_jwImmagine(k, url) {
 const PUB_TIPI_ = { reparti: 'reparti', comitive: 'comitive', 'programmi-inf': 'inf', 'programmi-fs': 'fs', espositori: 'oem', pulizie: 'pulizie' };
 function lunediMese_(mese) { return lunediDel_(mese); }
 function snapshotProgrammi_(mese, quale) {
-  const val = coppie_(foglioProgrammi_().getSheetByName('Programma'));
+  const val = valoriProgramma_(foglioProgrammi_());
   const lun = lunediMese_(mese), suf = quale === 'inf' ? '-inf' : '-fs';
   const out = {};
   Object.keys(val).forEach((k) => {
@@ -2298,6 +2303,8 @@ function bachecaPer_(io, mese) {
       dett: (r.tema && val[r.tema] ? String(val[r.tema]) : r.dett) || '',
       con: r.con && val[r.con] ? (r.conRuolo ? r.conRuolo + ': ' : 'Con ') + nomeTesto(val[r.con]) : '' });
   });
+  // i miei discorsi fuori (dal calendario dei discorsi)
+  impegniDiscorsi_(io, mese).forEach((x) => out.impegni.push(x));
   // reparti
   const rp = repartiPubblicati_(mese);
   if (rp) {
@@ -2718,7 +2725,7 @@ function wa_stato(k) {
   if (!waQualcosa_(v)) throw new Error('Non ci sono immagini WhatsApp per te.');
   const ss = foglioProgrammi_();
   const vuole = v.pres || v.prove.INFRA || v.prove.FINE;
-  const valori = vuole ? coppie_(ss.getSheetByName('Programma')) : {};
+  const valori = vuole ? valoriProgramma_(ss) : {};
   return { email: io.nome, ruolo: v.comp || 'legge', impostazioni: coppie_(ss.getSheetByName('Impostazioni')), valori: valori, podio: vuole ? podioPerProgramma_(valori) : {},
     senzaWA: true, cal: calendarioProgramma_(), wa: { vede: v, reparti: repartiWA_(v), conferme: v.luca ? confermeRepartiWA_() : {}, cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia') } };
 }
@@ -2974,3 +2981,378 @@ function mesiPubblicati_() {
   valori_('Impostazioni').slice(1).forEach((r) => { const m = /^pub:programmi-(inf|fs):(\d{4}-\d{2})$/.exec(String(r[0])); if (m && r[1]) (out[m[2]] = out[m[2]] || {})[m[1]] = true; });
   return out;
 }
+
+/* ═════════════════════════ Appuntamenti discorsi pubblici ═════════════════════════
+ * Calendario degli oratori in visita (uno per adunanza del fine settimana) e dei nostri oratori in uscita.
+ * Dati nella scheda «Discorsi» (una riga per appuntamento, anche lo storico); elenco schemi, congregazioni, campi in più
+ * e promemoria nelle Impostazioni («discorsi:…»).
+ * Chi scrive: Luca e chi ha un ruolo nel reparto «Appuntamenti discorsi pubblici» (colonna in «RUOLI NEI REPARTI»).
+ * Chi compila il fine settimana vede il calendario in sola lettura (senza contatti né analisi).
+ * Una sola fonte: oratore, congregazione, schema, tema e cantico degli oratori in visita si scrivono SOLO qui;
+ * il programma del fine settimana, la bacheca e le immagini WhatsApp li leggono da qui (valoriProgramma_).
+ * I nostri oratori fuori: impegno in bacheca, esclusi dalla turnazione reparti come chi ha una parte (se l'orario si sovrappone),
+ * promemoria via email a chi ha dato il consenso (dal Gmail di chi possiede lo script). */
+const DS_COLONNE_ = ['ID', 'Tipo', 'Data', 'Ora', 'Oratore', 'Congregazione', 'Schema', 'Cantico', 'Immagini aggiuntive', 'Ricevute', 'Stato', 'Note', 'Altro (non modificare a mano)', 'Modificato', 'Da'];
+const DS_STATI_ = ['Da confermare', 'Confermato', 'Annullato'];
+const DS_CONG_BASE_ = [
+  ['Epomeo', 'Sala del Regno di Soccavo'], ['Loggetta', 'Sala del Regno di Soccavo'], ['Piave', 'Sala del Regno di Soccavo'], ['Soccavo', 'Sala del Regno di Soccavo'],
+  ['Camaldoli', 'Via Soffritto, Marano'], ['Guantai', 'Via Soffritto, Marano'], ['Marano Giardino', 'Via Soffritto, Marano'],
+  ['Chiaia', 'Via Leo'], ['Colli Aminei', 'Via Leo'], ['Marianella', 'Via Leo'],
+  ['Bagnoli', 'Monteruscello'], ['Campi Flegrei', 'Monteruscello'], ['Cavalleggeri', 'Monteruscello'],
+].map((x) => ({ nome: x[0], sala: x[1], g: '', ora: '' }));
+const DS_PROMEMORIA_BASE_ = { giorni: [30, 15, 7, 3], riconferma: 14, ora: '08:00',
+  testo: 'Caro {nome}, ti ricordiamo il discorso pubblico di {giorno} alle {ora} nella congregazione di {congregazione} ({sala}), schema n. {schema}. Grazie!' };
+
+/** Il nome della colonna del reparto nei «RUOLI NEI REPARTI» (contiene «discors»), o ''. */
+function repartoDiscorsi_() {
+  const x = strutturaMemo_().find((c) => c.tipoRuolo === 'reparto' && /discors/i.test(c.titolo));
+  return x ? x.titolo : '';
+}
+/** 'scrive' (Luca e il reparto), 'legge' (chi compila il fine settimana), '' (nessuno). */
+function livelloDiscorsi_(io) {
+  if (io.tutto) return 'scrive';
+  const rep = repartoDiscorsi_(), ch = chiaviRuoli_(io);
+  if (rep && (ch['rep:' + rep + ':sorv'] || ch['rep:' + rep + ':coord'] || ch['rep:' + rep + ':ass'])) return 'scrive';
+  if (io.ambiti.indexOf('fs') >= 0) return 'legge';
+  return '';
+}
+function dsScrittore_(k) {
+  const io = richiedi_(k);
+  if (livelloDiscorsi_(io) !== 'scrive') throw new Error('Non hai il permesso di modificare gli appuntamenti dei discorsi.');
+  return io;
+}
+function dsScheda_() {
+  const sh = scheda_('Discorsi');
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(DS_COLONNE_);
+    sh.getRange(1, 1, 1, DS_COLONNE_.length).setFontWeight('bold').setBackground('#F6F5F2').setFontFamily('Fira Sans');
+    sh.setFrozenRows(1);
+    sh.getRange('A:D').setNumberFormat('@'); sh.getRange('G:H').setNumberFormat('@');
+  }
+  return sh;
+}
+/** Tutti gli appuntamenti (anche lo storico), come oggetti. */
+function discorsi_() {
+  if (MEMO_.discorsi) return MEMO_.discorsi;
+  dsScheda_();
+  return MEMO_.discorsi = valori_('Discorsi').slice(1).filter((r) => r[0] && r[2]).map((r, i) => {
+    let altro = {};
+    try { altro = r[12] ? JSON.parse(String(r[12])) : {}; } catch (e) { altro = {}; }
+    return { id: String(r[0]), tipo: String(r[1]) === 'uscita' ? 'uscita' : 'visita', data: testoCella_(r[2]).slice(0, 10), ora: dsOra_(r[3]),
+      oratore: String(r[4] || ''), cong: String(r[5] || ''), schema: String(r[6] || '').trim(), cantico: String(r[7] || '').trim(),
+      agg: String(r[8] || ''), ric: String(r[9] || ''), stato: String(r[10] || ''), note: String(r[11] || ''),
+      tel: String(altro.tel || ''), email: String(altro.email || ''), campi: altro.campi || {}, riga: i + 2 };
+  });
+}
+/** «10:00» anche quando il Foglio ha trasformato l'orario in una data. */
+function dsOra_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone() || 'Europe/Rome', 'HH:mm');
+  const m = /^(\d{1,2})[:.](\d{2})/.exec(String(v || '').trim());
+  return m ? String(Number(m[1])).padStart(2, '0') + ':' + m[2] : '';
+}
+function dsSchemi_() { return MEMO_.dsSchemi || (MEMO_.dsSchemi = leggiImpostazione_('discorsi:schemi', [])); }
+function dsTemi_() { const out = {}; dsSchemi_().forEach((x) => { out[String(x[0])] = { tema: String(x[1] || ''), img: !!x[2] }; }); return out; }
+function dsImpostazioni_() {
+  const x = leggiImpostazione_('discorsi:impostazioni', {});
+  return { congregazioni: x.congregazioni || DS_CONG_BASE_, campi: x.campi || [], promemoria: Object.assign({}, DS_PROMEMORIA_BASE_, x.promemoria || {}) };
+}
+/** La colonna «Oratore esterno» dell'anagrafica (abilitazione), o null. */
+function colonnaOratoreEsterno_() { return strutturaMemo_().find((x) => x.tipo === 'check' && /oratore\s+esterno/i.test(x.titolo)) || null; }
+function dsNome_(v) { if (!v) return ''; if (String(v).indexOf('txt:') === 0) return String(v).slice(4); return nomeIntero_(String(v)) || String(v); }
+
+/** Le adunanze del fine settimana di un anno teocratico (settembre–agosto), settimana per settimana. */
+function dsSettimane_(anno) {
+  const cal = leggiImpostazione_('calendario', CALENDARIO_BASE_);
+  let sett = [];
+  for (let i = 0; i < 12; i++) sett = sett.concat(settimane_(cal, meseDopo_(anno + '-09', i)));
+  let ev = { eventi: {}, sostituite: {} };
+  try { ev = eventiSettimane_(sett, false); } catch (e) {}
+  return sett.map((w) => {
+    const a = w.adunanze.find((x) => x.tipo === 'fs');
+    const sost = ev.sostituite[w.lunedi + '-FINE'];
+    return { lunedi: w.lunedi, al: w.al, data: a && !sost ? a.data : '', ora: a && !sost ? String(a.ora || '') : '', spostata: !!(a && a.spostata),
+      evento: !a || sost ? ((ev.eventi[w.lunedi] || {}).tipo || (w.speciale && w.speciale.nome) || 'Nessuna adunanza') : '' };
+  });
+}
+
+/** Tutto quello che serve alla pagina. */
+function ds_stato(k, anno) {
+  const io = richiedi_(k);
+  const liv = livelloDiscorsi_(io);
+  if (!liv) throw new Error('Non hai accesso agli appuntamenti dei discorsi.');
+  const oggi = oggi_();
+  anno = Number(anno) || annoTeocratico_(lunediDi_(oggi));
+  const scrive = liv === 'scrive';
+  const col = colonnaOratoreEsterno_();
+  const contatti = scrive ? leggiImpostazione_('discorsi:contatti', {}) : {};
+  const oratori = persone_().filter((p) => p.sesso === 'Uomo' && (!col || p.riga[col.c - 1] === true))
+    .map((p) => ({ id: p.id, nome: p.n, cognome: p.cognome, tel: io.tutto ? p.tel : '', email: (contatti[p.id] || {}).email || '', consenso: !!(contatti[p.id] || {}).consenso }))
+    .sort((a, b) => (a.cognome + ' ' + a.nome).localeCompare(b.cognome + ' ' + b.nome, 'it'));
+  const lista = discorsi_().map((d) => {
+    const x = { id: d.id, tipo: d.tipo, data: d.data, ora: d.ora, oratore: d.oratore, nome: d.tipo === 'uscita' ? dsNome_(d.oratore) : d.oratore, cong: d.cong, schema: d.schema,
+      cantico: d.cantico, agg: d.agg, ric: d.ric, stato: d.stato, note: d.note, campi: d.campi };
+    if (scrive) { x.tel = d.tel; x.email = d.email; }
+    return x;
+  });
+  const imp = dsImpostazioni_();
+  const cal = leggiImpostazione_('calendario', CALENDARIO_BASE_);
+  return { livello: liv, tutto: !!io.tutto, oggi: oggi, anno: anno, settimane: dsSettimane_(anno), discorsi: lista, schemi: dsSchemi_(),
+    congregazioni: imp.congregazioni, campi: imp.campi, promemoria: scrive ? imp.promemoria : null, oratori: oratori,
+    colonnaOratori: col ? col.titolo : '', reparto: repartoDiscorsi_(), periodi: cal.periodi || [],
+    cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), quota: scrive && io.tutto ? quotaEmail_() : null };
+}
+
+function quotaEmail_() { try { return MailApp.getRemainingDailyQuota(); } catch (e) { return null; } }
+function dsPulisci_(d) {
+  const t = (v, n) => String(v == null ? '' : v).trim().slice(0, n || 120);
+  const x = { tipo: d.tipo === 'uscita' ? 'uscita' : 'visita', data: t(d.data, 10), ora: dsOra_(d.ora), oratore: t(d.oratore), cong: t(d.cong), schema: t(d.schema, 6).replace(/[^\d]/g, ''),
+    cantico: t(d.cantico, 6).replace(/[^\d]/g, ''), agg: ['Sì', 'No'].indexOf(d.agg) >= 0 ? d.agg : '', ric: ['Sì', 'No'].indexOf(d.ric) >= 0 ? d.ric : '',
+    stato: DS_STATI_.indexOf(d.stato) >= 0 ? d.stato : 'Da confermare', note: t(d.note, 500), tel: t(d.tel, 40), email: t(d.email, 120), campi: {} };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data)) throw new Error('Manca la data.');
+  if (x.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email)) throw new Error('L\'email non sembra giusta.');
+  Object.keys(d.campi || {}).slice(0, 30).forEach((c) => { const v = t(d.campi[c], 300); if (v) x.campi[String(c).slice(0, 40)] = v; });
+  return x;
+}
+function dsRiga_(id, x, io) {
+  const altro = {}; if (x.tel) altro.tel = x.tel; if (x.email) altro.email = x.email; if (Object.keys(x.campi).length) altro.campi = x.campi;
+  return [id, x.tipo, x.data, x.ora, x.oratore, x.cong, x.schema, x.cantico, x.agg, x.ric, x.stato, x.note, Object.keys(altro).length ? JSON.stringify(altro) : '', new Date(), io.nome];
+}
+/** Nuovo appuntamento o modifica (d.id). Nel calendario degli oratori in visita c'è un solo discorso per adunanza. */
+function ds_salva(k, d) {
+  const io = dsScrittore_(k);
+  const x = dsPulisci_(d || {});
+  if (x.tipo === 'uscita' && !x.oratore) throw new Error('Scegli l\'oratore.');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = dsScheda_(); dimentica_('Discorsi');
+    const tutti = discorsi_();
+    if (x.tipo === 'visita' && x.stato !== 'Annullato') {
+      const doppio = tutti.find((y) => y.tipo === 'visita' && y.stato !== 'Annullato' && y.id !== d.id && lunediDi_(y.data) === lunediDi_(x.data));
+      if (doppio) throw new Error('Per questa settimana c\'è già un oratore in visita (' + doppio.oratore + '). Modifica quello o segnalo «Annullato».');
+    }
+    const vecchio = d.id ? tutti.find((y) => y.id === String(d.id)) : null;
+    const id = vecchio ? vecchio.id : 'D' + nuovoCodice_().slice(0, 10);
+    const riga = dsRiga_(id, x, io);
+    if (vecchio) sh.getRange(vecchio.riga, 1, 1, riga.length).setValues([riga]);
+    else sh.appendRow(riga);
+    dimentica_('Discorsi');
+  } finally { lock.releaseLock(); }
+  registroUnaVolta_(io, 'discorsi', 'appuntamenti dei discorsi modificati');
+  return ds_stato(k, d.anno);
+}
+function ds_elimina(k, id, anno) {
+  const io = dsScrittore_(k);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    dimentica_('Discorsi');
+    const x = discorsi_().find((y) => y.id === String(id));
+    if (x) dsScheda_().deleteRow(x.riga);
+    dimentica_('Discorsi');
+  } finally { lock.releaseLock(); }
+  scheda_('Registro').appendRow([new Date(), io.id, io.nome, 'discorsi', 'appuntamento eliminato']);
+  return ds_stato(k, anno);
+}
+/** Lo storico (o tanti appuntamenti insieme): righe già lette e controllate dalla pagina. Non duplica: stessa data, tipo e oratore. */
+function ds_importa(k, righe, anno) {
+  const io = dsScrittore_(k);
+  if (!Array.isArray(righe) || !righe.length) throw new Error('Nessuna riga da importare.');
+  if (righe.length > 2000) throw new Error('Troppe righe in una volta (massimo 2000).');
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  let n = 0, gia = 0, ko = 0;
+  try {
+    const sh = dsScheda_(); dimentica_('Discorsi');
+    const visti = {}; discorsi_().forEach((y) => { visti[y.tipo + '|' + y.data + '|' + norm_(dsNome_(y.oratore))] = true; });
+    const idx = indiceNomi_(), nuove = [];
+    righe.forEach((r) => {
+      let x;
+      try { x = dsPulisci_(Object.assign({ stato: 'Confermato' }, r)); } catch (e) { ko++; return; }
+      if (x.tipo === 'uscita' && x.oratore && x.oratore.indexOf('txt:') !== 0) {
+        const ids = idx[chiaveNome_(x.oratore)];
+        x.oratore = ids && ids.length === 1 ? ids[0] : 'txt:' + x.oratore;
+      }
+      const chiave = x.tipo + '|' + x.data + '|' + norm_(dsNome_(x.oratore));
+      if (visti[chiave]) { gia++; return; }
+      visti[chiave] = true;
+      nuove.push(dsRiga_('D' + nuovoCodice_().slice(0, 10), x, io)); n++;
+    });
+    if (nuove.length) sh.getRange(sh.getLastRow() + 1, 1, nuove.length, DS_COLONNE_.length).setValues(nuove);
+    dimentica_('Discorsi');
+  } finally { lock.releaseLock(); }
+  scheda_('Registro').appendRow([new Date(), io.id, io.nome, 'discorsi', 'importati ' + n + ' appuntamenti']);
+  const s = ds_stato(k, anno); s.esito = { nuovi: n, gia: gia, scartati: ko }; return s;
+}
+/** Elenco schemi: [[numero, tema, immagini incluse]] in ordine di numero. */
+function ds_salvaSchemi(k, righe, anno) {
+  const io = dsScrittore_(k);
+  const visti = {}, out = [];
+  (righe || []).forEach((r) => {
+    const n = String((r || [])[0] || '').replace(/[^\d]/g, '');
+    if (!n || visti[n]) return;
+    visti[n] = true; out.push([Number(n), String(r[1] || '').trim().slice(0, 200), r[2] === true || r[2] === 'Sì']);
+  });
+  out.sort((a, b) => a[0] - b[0]);
+  scriviImpostazione_('discorsi:schemi', out);
+  registroUnaVolta_(io, 'discorsi', 'elenco schemi modificato');
+  return ds_stato(k, anno);
+}
+/** Congregazioni, campi in più e promemoria (chi scrive); email e consenso dei nostri oratori. */
+function ds_salvaImpostazioni(k, d, anno) {
+  const io = dsScrittore_(k);
+  const v = leggiImpostazione_('discorsi:impostazioni', {});
+  if (d.congregazioni) v.congregazioni = d.congregazioni.filter((c) => c && String(c.nome || '').trim()).slice(0, 200)
+    .map((c) => ({ nome: String(c.nome).trim().slice(0, 60), sala: String(c.sala || '').trim().slice(0, 120), g: c.g === '' || c.g == null ? '' : Number(c.g) % 7, ora: dsOra_(c.ora) }));
+  if (d.campi) v.campi = d.campi.filter((c) => c && String(c.nome || '').trim()).slice(0, 20).map((c, i) => ({ id: String(c.id || 'c' + Date.now().toString(36) + i).slice(0, 40),
+    nome: String(c.nome).trim().slice(0, 40), tipo: ['testo', 'sino', 'elenco'].indexOf(c.tipo) >= 0 ? c.tipo : 'testo',
+    opzioni: String(c.opzioni || '').slice(0, 300), vale: ['visita', 'uscita', 'entrambi'].indexOf(c.vale) >= 0 ? c.vale : 'entrambi', bacheca: !!c.bacheca }));
+  if (d.promemoria) {
+    const p = d.promemoria;
+    v.promemoria = { giorni: (p.giorni || []).map(Number).filter((g) => g > 0 && g <= 120).sort((a, b) => b - a).slice(0, 8),
+      riconferma: Math.max(0, Math.min(60, Number(p.riconferma) || 0)), ora: dsOra_(p.ora) || '08:00', testo: String(p.testo || DS_PROMEMORIA_BASE_.testo).slice(0, 800) };
+  }
+  scriviImpostazione_('discorsi:impostazioni', v);
+  if (d.contatti) {
+    const c = leggiImpostazione_('discorsi:contatti', {});
+    Object.keys(d.contatti).forEach((id) => {
+      const x = d.contatti[id] || {}, email = String(x.email || '').trim().slice(0, 120);
+      if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Email non valida: ' + email);
+      if (email || x.consenso) c[id] = { email: email, consenso: !!x.consenso && !!email }; else delete c[id];
+    });
+    scriviImpostazione_('discorsi:contatti', c);
+  }
+  registroUnaVolta_(io, 'discorsi', 'impostazioni dei discorsi modificate');
+  return ds_stato(k, anno);
+}
+/** Solo Luca: un'email di prova a un indirizzo, con il testo dei promemoria. */
+function ds_provaEmail(k, email) {
+  richiedi_(k, true);
+  email = String(email || '').trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Scrivi un indirizzo email valido.');
+  const pr = dsImpostazioni_().promemoria;
+  const x = { nome: 'Luca', giorno: giornoIt_(piu_(oggi_(), 7)), ora: '10:00', congregazione: 'Piave', sala: 'Sala del Regno di Soccavo', schema: '1', tema: '' };
+  dsEmail_(email, x, 7, pr);
+  return 'Email di prova inviata a ' + email + '.';
+}
+function dsTesto_(t, x) { return String(t).replace(/\{(\w+)\}/g, (m, c) => (x[c] != null ? String(x[c]) : m)); }
+function dsEmail_(to, x, giorni, pr) {
+  const cong = leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia');
+  const testo = dsTesto_(pr.testo, x);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = '<div style="font-family:\'Fira Sans\',Arial,sans-serif;max-width:520px;color:#1F2630">' +
+    '<div style="font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:#4D5A68">' + esc(cong) + '</div>' +
+    '<div style="width:116px;height:3px;background:#F2C66D;border-radius:2px;margin:6px 0 10px"></div>' +
+    '<div style="background:#521F46;color:#fff;border-radius:6px;padding:9px 12px;font-weight:700;letter-spacing:.04em">' + (giorni === 1 ? 'DOMANI' : 'MANCANO ' + giorni + ' GIORNI') + '</div>' +
+    '<p style="font-size:15px;line-height:1.5">' + esc(testo) + '</p>' + (x.tema ? '<p style="font-size:14px;color:#521F46"><b>' + esc(x.tema) + '</b></p>' : '') +
+    '<p style="font-size:12px;color:#7A8590">Ricevi questi promemoria perché hai dato il consenso al reparto discorsi. Per non riceverli più, dillo al reparto.</p></div>';
+  MailApp.sendEmail({ to: to, subject: 'Promemoria · discorso pubblico di ' + x.giorno, body: testo, htmlBody: html, name: 'Portale congregazione ' + cong });
+}
+/** Ogni giorno dopo l'ora scelta (dall'attivatore dei 15 minuti): email ai nostri oratori in uscita alle scadenze scelte. */
+function promemoriaDiscorsi_(p, oggi, adesso) {
+  const pr = dsImpostazioni_().promemoria;
+  if (!pr.giorni.length || adesso < dataRoma_(oggi + ' ' + (pr.ora || '08:00'))) return;
+  const giro = 'avv:dis:' + oggi;
+  if (p.getProperty(giro)) return;
+  const contatti = leggiImpostazione_('discorsi:contatti', {}), temi = dsTemi_(), cong = {};
+  dsImpostazioni_().congregazioni.forEach((c) => { cong[c.nome] = c; });
+  discorsi_().filter((d) => d.tipo === 'uscita' && d.stato !== 'Annullato' && d.data > oggi).forEach((d) => {
+    const g = Math.round((d_(d.data) - d_(oggi)) / 86400000);
+    if (pr.giorni.indexOf(g) < 0) return;
+    const c = contatti[d.oratore];
+    if (!c || !c.consenso || !c.email) return;
+    const key = 'avv:dis:' + d.data + ':' + d.id + ':' + g;
+    if (p.getProperty(key) || MailApp.getRemainingDailyQuota() < 1) return;
+    const persona = persone_().find((x) => x.id === d.oratore) || {};
+    dsEmail_(c.email, { nome: persona.n || dsNome_(d.oratore), giorno: giornoIt_(d.data), ora: d.ora || (cong[d.cong] || {}).ora || '—', congregazione: d.cong,
+      sala: (cong[d.cong] || {}).sala || '—', schema: d.schema || '—', tema: (temi[d.schema] || {}).tema || '' }, g, pr);
+    p.setProperty(key, '1');
+  });
+  p.setProperty(giro, '1');
+}
+
+/* ── collegamenti con le altre sezioni (una sola fonte) ── */
+
+/** Le righe del discorso pubblico di ogni adunanza del fine settimana di un mese, dalla guida su GitHub (cache 6 ore):
+ * «2026-12-07-fs» → { tema, oratore, cong, cantico } = id delle righe. */
+function righeDiscorso_(mese) {
+  const c = CacheService.getScriptCache(), key = 'dsrighe:' + mese, t = c.get(key);
+  if (t) return JSON.parse(t);
+  const out = {};
+  try {
+    const r = UrlFetchApp.fetch(REPO + 'dati/' + mese + '.json', { muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) (JSON.parse(r.getContentText()).settimane || []).forEach((w) => (w.carte || []).forEach((ca) => {
+      if (ca.tipo !== 'FINE') return;
+      const x = {};
+      (ca.sezioni || []).forEach((z) => (z.righe || []).forEach((rr) => {
+        const campi = rr.campi || [];
+        if (!x.cantico && rr.tipo === 'cantico' && campi.indexOf('titolo') >= 0) x.cantico = rr.id;
+        if (/discorso pubblico/i.test(z.titolo || '')) {
+          if (rr.tipo === 'parte' && campi.indexOf('titolo') >= 0) x.tema = rr.id;
+          if (rr.tipo === 'voce' && /oratore/i.test(rr.titolo) && campi.indexOf('chi') >= 0) x.oratore = rr.id;
+          if (rr.tipo === 'voce' && /congregazione/i.test(rr.titolo) && campi.indexOf('chi') >= 0) x.cong = rr.id;
+        }
+      }));
+      out[ca.id] = x;
+    }));
+  } catch (e) { return out; }
+  try { c.put(key, JSON.stringify(out), 21600); } catch (e) {}
+  return out;
+}
+/** I valori del programma del fine settimana che vengono dai discorsi: chiave del programma → valore. */
+function valoriDiscorsi_() {
+  if (MEMO_.valDis) return MEMO_.valDis;
+  const out = {}, temi = dsTemi_(), mesi = {}, oggi = oggi_();
+  let lista = [];
+  try { lista = discorsi_().filter((d) => d.tipo === 'visita' && d.stato !== 'Annullato' && d.data >= piu_(oggi, -120) && d.data <= piu_(oggi, 400)); } catch (e) { lista = []; }
+  lista.forEach((d) => {
+    const lun = lunediDi_(d.data), mese = lun.slice(0, 7);
+    const R = (mesi[mese] = mesi[mese] || righeDiscorso_(mese))[lun + '-fs'];
+    if (!R) return;
+    const tema = (temi[d.schema] || {}).tema;
+    if (R.oratore && d.oratore) out[R.oratore + ':chi'] = d.oratore;
+    if (R.cong && d.cong) out[R.cong + ':chi'] = d.cong;
+    if (R.tema && tema) out[R.tema + ':titolo'] = tema;
+    if (R.tema && d.schema) out[R.tema + ':schema'] = d.schema;
+    if (R.cantico && d.cantico) out[R.cantico + ':titolo'] = d.cantico;
+  });
+  return MEMO_.valDis = out;
+}
+/** Il Foglio «Programmi adunanze» con sopra i dati dei discorsi: quello che leggono programma, bacheca e immagini WhatsApp. */
+function valoriProgramma_(ss) { return Object.assign(coppie_(ss.getSheetByName('Programma')), valoriDiscorsi_()); }
+
+/** I nostri oratori fuori nel mese, come «parte» che esclude dalla turnazione reparti (uscieri, audio/video)
+ * quando il discorso è lo stesso giorno della nostra adunanza del fine settimana e gli orari si sovrappongono (meno di 2 ore e mezza). */
+function partiDiscorsi_(mese) {
+  const out = [];
+  let lista = [];
+  try { lista = discorsi_().filter((d) => d.tipo === 'uscita' && d.stato !== 'Annullato' && d.oratore && d.oratore.indexOf('txt:') !== 0 && d.data.slice(0, 7) >= meseDopo_(mese, -1) && d.data.slice(0, 7) <= meseDopo_(mese, 1)); } catch (e) { return out; }
+  if (!lista.length) return out;
+  const cal = leggiImpostazione_('calendario', CALENDARIO_BASE_);
+  const ads = adunanzeReparti_(cal, settimane_(cal, mese), {}).filter((a) => a.tipo === 'FINE');
+  const min = (o) => { const m = /^(\d{1,2}):(\d{2})/.exec(o || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  lista.forEach((d) => ads.forEach((a) => {
+    if (a.data !== d.data) return;
+    const x = min(d.ora), y = min(a.ora);
+    if (x !== null && y !== null && Math.abs(x - y) >= 150) return;
+    out.push({ adunanza_id: a.id, assegnata_id: d.oratore, effettiva_id: null, codice: 'Discorso pubblico a ' + (d.cong || 'un\'altra congregazione') });
+  }));
+  return out;
+}
+/** Bacheca: i miei discorsi fuori nel mese (scheda «Discorso pubblico» viola, come il fine settimana). */
+function impegniDiscorsi_(io, mese) {
+  const out = [];
+  let lista = [];
+  try { lista = discorsi_().filter((d) => d.tipo === 'uscita' && d.oratore === io.id && d.stato !== 'Annullato' && d.data.slice(0, 7) === mese); } catch (e) { return out; }
+  if (!lista.length) return out;
+  const temi = dsTemi_(), imp = dsImpostazioni_(), cong = {};
+  imp.congregazioni.forEach((c) => { cong[c.nome] = c; });
+  const extra = imp.campi.filter((c) => c.bacheca && c.vale !== 'visita');
+  lista.forEach((d) => {
+    const c = cong[d.cong] || {}, tema = (temi[d.schema] || {}).tema || '';
+    const dett = [c.sala, tema].concat(extra.map((x) => (d.campi[x.id] ? x.nome + ': ' + d.campi[x.id] : ''))).filter(Boolean).join(' · ');
+    out.push({ data: d.data, tipo: 'dis', testo: 'Discorso pubblico · ' + (d.cong || '') + (d.ora ? ' · ' + d.ora : '') + (d.schema ? ' · schema n. ' + d.schema : ''),
+      col: '#521F46', ruolo: 'Oratore', titolo: 'Discorso pubblico' + (d.cong ? ' · ' + d.cong : ''), ora: d.ora || c.ora || '', schema: d.schema, dett: dett,
+      daConfermare: d.stato !== 'Confermato' });
+  });
+  return out;
+}
+/** Le chiavi del programma che si cambiano solo nei discorsi (la pagina dei programmi le mostra ma non le fa modificare). */
+function bloccatiDiscorsi_() { const out = {}; Object.keys(valoriDiscorsi_()).forEach((x) => { out[x] = 1; }); return out; }

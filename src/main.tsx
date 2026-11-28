@@ -54,6 +54,8 @@ type Stato = {
   bacheca?: boolean;
   /** Portal: day and time of every meeting from the portal's Calendar ("2027-01-04-fs" → data/ora), the only source. */
   cal?: Record<string, { data?: string; ora?: string; nessuna?: boolean; spostata?: boolean }>;
+  /** Portal: keys written only in «Appuntamenti discorsi pubblici» (speaker, congregation, outline, theme, song): shown, not edited here. */
+  bloccati?: Record<string, number>;
   /** Bacheca: the months with something published (only these are shown). */
   mesiPubblicati?: Record<string, { inf?: boolean; fs?: boolean }>;
   /** Portal, "Pronto per WhatsApp": what this person may see, the published rotation, the saved department images. */
@@ -407,6 +409,10 @@ function App() {
     const [id, k] = chiave.split(":") as [string, string];
     const cartaId = k === "data" ? id : cartaDi(id);
     if (!puo(stato.ruolo, cartaId)) return;
+    if (stato.bloccati?.[chiave]) {
+      alert("Questo dato viene da «Appuntamenti discorsi pubblici» e si cambia lì: oratore, congregazione, schema, tema e cantico iniziale.");
+      return;
+    }
     const carta = fogli.flatMap((f) => f.settimane.flatMap((s) => s.carte)).find((c) => c.id === cartaId);
     if (!carta) return;
     if (k === "data") {

@@ -9,7 +9,7 @@
   const GB = ['DOM', 'LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB'];
   const GL = ['DOMENICA', 'LUNEDÌ', 'MARTEDÌ', 'MERCOLEDÌ', 'GIOVEDÌ', 'VENERDÌ', 'SABATO'];
   const B = { mese: '', d: null, carico: false, apri: null };
-  const COL = { inf: '#A8432B', fs: '#521F46', rep: '#4D5A68', pul: '#2E75B5', com: '#A86F00', oem: '#2F7F8C' };
+  const COL = { dis: '#521F46', inf: '#A8432B', fs: '#521F46', rep: '#4D5A68', pul: '#2E75B5', com: '#A86F00', oem: '#2F7F8C' };
   const TAG = { inf: 'Infrasettimanale', fs: 'Fine settimana', rep: 'Reparti', pul: 'Pulizie', com: 'Comitive', oem: 'Espositori' };
   const meseDopo = (m, n) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 7);
   const nomeMese = (m) => MESI[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
@@ -117,6 +117,9 @@
     } else if (x.tipo === 'rep') {
       T.sotto = x.titolo === 'Uscieri' ? 'Reparto uscieri' : x.titolo;
       T.frase = 'Sei in programma ' + esc(AL[x.posto] || 'per ' + minuscolo(x.ruolo)) + '.';
+    } else if (x.tipo === 'dis') {
+      T.sotto = x.titolo; T.frase = 'Sei in programma per il discorso' + (x.schema ? ' <b>n. ' + esc(x.schema) + '</b>' : '') + '.';
+      if (x.dett) T.dett.push(x.dett); if (x.daConfermare) T.dett.push('Da confermare');
     } else if (x.tipo === 'com') {
       T.sotto = x.titolo; T.frase = 'Sei in programma come conduttore.'; if (x.dett) T.dett.push(x.dett);
     } else if (x.tipo === 'pul') {
