@@ -9,7 +9,7 @@
   const CC = { nome: 2, n: 3, cognome: 4, sesso: 6, gruppo: 8, nomina: 9, ruolo: 11, sigla: 12, stato: 14 };
   const COMITATO = ['Coordinatore del corpo degli anziani', 'Segretario', 'Sorvegliante del servizio'];
   const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
-  const COL_REP = { 'Audio/Video': '#521F46', 'Uscieri': '#4D5A68', 'Letteratura e territori': '#A86F00', 'Pulizie': '#2E75B5' };
+  const COL_REP = { 'Audio/Video': '#521F46', 'Uscieri': '#4D5A68', 'Letteratura e territori': '#A86F00', 'Pulizie': '#2E75B5', 'Appuntamenti discorsi pubblici': '#6B2A5C' };
   const O = { tab: 'reparti', st: null, carico: false, perm: null, come: null, lavoro: false };
 
   const css = document.createElement('style');
@@ -265,6 +265,8 @@
       const cc = colRuoli('reparto');
       h += '<p class="rp-aiuto">Sono le colonne «Ruoli nei reparti» dell\'anagrafica: quello che cambi qui cambia anche lì. Il sorvegliante del reparto è un anziano.</p>';
       h += cc.length ? '<div class="og-grid">' + cc.map(scheda).join('') + '</div>' : '<p class="nota">Nell\'anagrafica non ci sono colonne «Ruoli nei reparti».</p>';
+      if (cc.length) h += '<div class="rp-bar" style="margin-top:12px"><button class="btn soft" data-og="nuovoReparto">+ Nuovo reparto</button>' +
+        (cc.some((x) => /discors/i.test(x.titolo)) ? '' : '<button class="btn" data-og="nuovoReparto" data-nome="Appuntamenti discorsi pubblici" style="background:#521F46;border-color:#521F46">+ Appuntamenti discorsi pubblici</button>') + '</div>';
     } else if (O.tab === 'anziani') {
       const cc = colRuoli('anziani');
       if (!cc.length) return h + '<p class="rp-aiuto">In anagrafica manca ancora la sezione «Ruoli degli anziani». La creo in fondo alla scheda Fratelli, con una colonna per compito: coordinatore del corpo degli anziani, segretario, sorvegliante del servizio, sorvegliante dell\'adunanza Vita e ministero, conduttore della Torre di Guardia, comitato di gestione, consigliere.</p><button class="btn" data-og="prepara">Crea la sezione in anagrafica</button>';
@@ -291,6 +293,12 @@
     const k = u.dataset.og;
     if (k === 'tab') { O.tab = u.dataset.t; return rd(); }
     if (k === 'togli') return salvaRuoli([{ id: u.dataset.id, c: Number(u.dataset.c), valore: '' }]);
+    if (k === 'nuovoReparto') {
+      const nome = u.dataset.nome || prompt('Nome del nuovo reparto (diventa una colonna in «Ruoli nei reparti» dell\'anagrafica):');
+      if (!nome || !nome.trim()) return;
+      u.disabled = true;
+      return P.srv('og_nuovoReparto', nome.trim()).then((d) => { S.dati = d; O.st = null; P.toast('Reparto «' + nome.trim() + '» aggiunto'); rd(); }).catch((x) => { u.disabled = false; P.toast(x.message, true); });
+    }
     if (k === 'prepara') {
       u.disabled = true;
       return P.srv('og_prepara').then((d) => { S.dati = d; O.st = null; P.toast('Sezione creata in anagrafica'); rd(); }).catch((x) => { u.disabled = false; P.toast(x.message, true); });

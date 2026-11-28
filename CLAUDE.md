@@ -115,7 +115,8 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 ### Appuntamenti discorsi pubblici
 - Dati nella scheda «Discorsi» del Foglio (una riga per appuntamento, storico compreso); elenco schemi (`discorsi:schemi`: numero, tema,
   immagini incluse), congregazioni, campi in più e promemoria (`discorsi:impostazioni`), email e consensi dei nostri oratori (`discorsi:contatti`).
-- Chi scrive: Luca e i ruoli del reparto «Appuntamenti discorsi pubblici» (colonna in «RUOLI NEI REPARTI»). Chi compila il fine settimana
+- Chi scrive: Luca e i ruoli del reparto «Appuntamenti discorsi pubblici» (colonna in «RUOLI NEI REPARTI», creata dal portale con
+  `og_nuovoReparto`: «Ruoli e gruppi → Reparti → + Nuovo reparto», o dal pulsante nella sezione). Chi compila il fine settimana
   vede il calendario in sola lettura, senza contatti né analisi. Telefono ed email degli oratori: solo chi scrive.
 - **Una sola fonte:** oratore, congregazione, schema, tema e cantico iniziale degli oratori in visita si scrivono solo qui;
   programma del fine settimana, pubblicazione, bacheca e immagini WhatsApp li leggono con `valoriProgramma_()`; nei Programmi adunanze

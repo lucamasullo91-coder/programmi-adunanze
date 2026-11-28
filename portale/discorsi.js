@@ -389,7 +389,7 @@
       contatti: {}, testo: '', righe: null, map: [], tipo: 'visita' };
     const I = U.imp, GG = ['', 'domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
     let h = '';
-    if (!D.reparto) h += '<div class="ds-warn">In anagrafica non c\'è ancora la colonna del reparto <b>Appuntamenti discorsi pubblici</b> (sezione «Ruoli nei reparti»): finché manca, la sezione la vedi solo tu (e in sola lettura chi compila il fine settimana).</div>';
+
     if (!D.colonnaOratori) h += '<div class="ds-warn">In anagrafica non c\'è la colonna <b>Oratore esterno</b> tra le abilitazioni: nella scelta dei nostri oratori compaiono tutti i fratelli.</div>';
     // congregazioni
     h += '<section class="ds-sez"><h3>Congregazioni</h3><div class="cp"><p class="nota" style="margin:0">Sala, giorno e ora dell\'adunanza del fine settimana: per gli oratori in uscita si compilano da soli.</p><table>' +
@@ -488,6 +488,9 @@
     let h = h0 + '<div class="ds-bar"><div class="ds-seg">' + tabs.map((t) => '<button data-ds="tab" data-v="' + t[0] + '" class="' + (U.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>';
     if (U.tab === 'cal' || U.tab === 'analisi') h += '<span class="ds-anno" style="margin-left:auto"><button data-ds="anno" data-v="-1" aria-label="Anno prima">‹</button>' + U.anno + '/' + (U.anno + 1) + '<button data-ds="anno" data-v="1" aria-label="Anno dopo">›</button></span>';
     h += '</div>';
+    const D = U.d;
+    if (sc && !D.reparto) h += '<div class="ds-warn">In anagrafica manca ancora il reparto <b>Appuntamenti discorsi pubblici</b> (sezione «Ruoli nei reparti»): finché manca, la sezione la vedi solo tu (e in sola lettura chi compila il fine settimana).' +
+      (D.tutto ? ' <button class="btn small" data-ds="creaReparto" style="margin-left:6px">Aggiungi il reparto</button>' : '') + '</div>';
     if (U.tab === 'cal') {
       h += '<div class="ds-bar"><div class="ds-seg g"><button data-ds="lato" data-v="visita" class="' + (U.lato === 'visita' ? 'on' : '') + '">Oratori in visita</button><button data-ds="lato" data-v="uscita" class="' + (U.lato === 'uscita' ? 'on' : '') + '">Oratori in uscita</button></div></div>';
       if (U.form && sc) h += datalist() + '<section class="ds-box' + (U.form.tipo === 'uscita' ? ' g' : '') + '" style="margin-bottom:14px"><header><div><small>' + esc(U.form.id ? 'MODIFICA' : 'NUOVO APPUNTAMENTO') + '</small><b>' + (U.form.tipo === 'visita' ? 'ORATORE IN VISITA' : 'ORATORE IN USCITA') + '</b></div><button data-ds="chiudi" aria-label="Chiudi">−</button></header>' + scheda(U.form) + '</section>';
@@ -583,6 +586,11 @@
       if (q === 'pr') d.promemoria = { giorni: String(I.pr.giorni).split(/[,; ]+/).map(Number).filter(Boolean), riconferma: Number(I.pr.riconferma) || 0, ora: I.pr.ora, testo: I.pr.testo };
       u.disabled = true;
       return dopo(P.srv('ds_salvaImpostazioni', d, U.anno), 'Salvato').then(() => { const t = U.imp.testo, r = U.imp.righe, m = U.imp.map, ti = U.imp.tipo; U.imp = null; vistaImpostazioni(); Object.assign(U.imp, { testo: t, righe: r, map: m, tipo: ti }); rd(); }).catch(() => { u.disabled = false; });
+    }
+    if (k === 'creaReparto') {
+      u.disabled = true;
+      return P.srv('og_nuovoReparto', 'Appuntamenti discorsi pubblici').then((d) => { S.dati = d; P.toast('Reparto aggiunto: assegna i ruoli da Ruoli e gruppi → Reparti'); U.imp = null; carica(U.anno); })
+        .catch((x) => { u.disabled = false; P.toast(x.message, true); });
     }
     if (k === 'provaEmail') {
       const em = prompt('A quale indirizzo mando l\'email di prova?');

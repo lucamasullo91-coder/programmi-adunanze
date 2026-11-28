@@ -2483,6 +2483,32 @@ function og_prepara(k) {
   return portale(k);
 }
 
+/** Solo Luca: un nuovo reparto = una nuova colonna in «RUOLI NEI REPARTI», dopo l'ultimo reparto (stesse scelte: sorvegliante, coordinatore, assistente). */
+function og_nuovoReparto(k, nome) {
+  richiedi_(k, true);
+  nome = String(nome || '').replace(/\s+/g, ' ').trim().slice(0, 50);
+  if (!nome) throw new Error('Scrivi il nome del reparto.');
+  const sh = SpreadsheetApp.getActive().getSheetByName(FOGLIO);
+  const col = struttura_(sh);
+  if (col.some((x) => x.ruolo && norm_(x.titolo) === norm_(nome))) throw new Error('Il reparto «' + nome + '» c\'è già.');
+  const rep = col.filter((x) => x.tipoRuolo === 'reparto');
+  if (!rep.length) throw new Error('In anagrafica non c\'è la sezione «RUOLI NEI REPARTI».');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const dopo = rep[rep.length - 1].c, c = dopo + 1;
+    sh.insertColumnAfter(dopo);
+    sh.getRange(RIGA_SEZIONI, dopo, sh.getMaxRows(), 1).copyFormatToRange(sh, c, c, RIGA_SEZIONI, sh.getMaxRows());
+    sh.getRange(RIGA_SEZIONI, c).setValue('');
+    sh.getRange(RIGA_TITOLI, c).setValue(nome);
+    sh.getRange(RIGA_REGOLE, c).setValue('fratelli');
+    const righe = Math.max(sh.getMaxRows() - RIGA_DATI + 1, 1);
+    sh.getRange(RIGA_DATI, c, righe, 1).clearContent().setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(RUOLI_REPARTO_.slice(1), true).setAllowInvalid(false).build());
+    scheda_('Registro').appendRow([new Date(), '', 'Portale', 'anagrafica', 'Aggiunto il reparto «' + nome + '» nei ruoli dei reparti']);
+  } finally { lock.releaseLock(); }
+  dimentica_(FOGLIO); delete MEMO_.struttura;
+  return portale(k);
+}
+
 function strutturaMemo_() {
   return MEMO_.struttura || (MEMO_.struttura = struttura_(SpreadsheetApp.getActive().getSheetByName(FOGLIO)));
 }
