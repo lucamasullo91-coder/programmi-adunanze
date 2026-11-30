@@ -44,7 +44,7 @@
   /** La pagina degli espositori è già un HTML completo: le aggiungo solo il ponte in testa. */
   function paginaOem(html) { return html.replace(/<head>/i, '<head><script>' + ponte() + '<\/script>'); }
   function pagina(js, genera, extra) {
-    const ponteP = 'window.__CONF=' + JSON.stringify(Object.assign({ base: REPO }, genera ? { genera: true } : {}, extra || {})) + ';' + ponte();
+    const ponteP = 'window.__CONF=' + JSON.stringify(Object.assign({ base: window.__DATI || REPO }, genera ? { genera: true } : {}, extra || {})) + ';' + ponte();
     return '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Fira+Sans+Extra+Condensed:wght@400;500;600;700;800&family=Noto+Serif:ital,wght@0,400;0,700;1,400&display=swap">' +
       '</head><body><div id="root"></div><script>' + ponteP + '<\/script><script>' + js.replace(/<\/script/gi, '<\\/script') + '<\/script></body></html>';

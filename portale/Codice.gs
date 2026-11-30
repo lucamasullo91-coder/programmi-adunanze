@@ -14,7 +14,11 @@
  * il codice decide chi sei e cosa puoi vedere e modificare (scheda Accessi).
  * I nomi delle persone stanno solo in questo Foglio, mai su GitHub.
  */
-const REPO = 'https://raw.githubusercontent.com/lucamasullo91-coder/programmi-adunanze/main/';
+const REPO_GH = 'https://raw.githubusercontent.com/lucamasullo91-coder/programmi-adunanze/';
+// Dati delle guide (cartella dati/) e README: sempre dal ramo main, così parti e colori nuovi arrivano da soli.
+const REPO = REPO_GH + 'main/';
+// Codice della pagina: dal ramo «stabile» (solo versioni collaudate). Luca, con il suo link + «&ramo=prova», vede main.
+const RAMO_STABILE = 'stabile';
 
 const FOGLIO = 'Fratelli';
 const RIGA_SEZIONI = 1, RIGA_TITOLI = 2, RIGA_REGOLE = 3, RIGA_DATI = 4;
@@ -57,17 +61,21 @@ function doGet(e) {
   // Link diretti: ?k=…&s=<sondaggio> apre il sondaggio, ?k=…&v=bacheca la bacheca (sempre con i permessi di chi apre)
   const par = (e && e.parameter) || {};
   const apri = { s: /^S\w{6,20}$/.test(par.s || '') ? par.s : '', v: ['bacheca', 'whatsapp'].indexOf(par.v) >= 0 ? par.v : '' };
+  const prova = io.tutto && par.ramo === 'prova';
+  const codice = REPO_GH + (prova ? 'main' : RAMO_STABILE) + '/';
   const boot =
     '<p id="pc-boot" style="font-family:sans-serif;padding:32px 16px;text-align:center;color:#5f6b77">Carico il portale…</p>' +
-    '<script>window.__K=' + JSON.stringify(k) + ';window.__APRI=' + JSON.stringify(apri) + ';(' + function (base) {
+    '<script>window.__K=' + JSON.stringify(k) + ';window.__APRI=' + JSON.stringify(apri) + ';window.__BASE=' + JSON.stringify(codice + 'portale/') +
+    ';window.__DATI=' + JSON.stringify(REPO) + ';window.__PROVA=' + JSON.stringify(prova) + ';(' + function (base, riserva) {
       function errore(m) {
         var d = document.getElementById('pc-boot') || document.body.appendChild(document.createElement('p'));
         d.style.cssText = 'font-family:monospace;padding:16px;color:#A8432B;white-space:pre-wrap';
         d.textContent = 'Errore: ' + m;
       }
       window.addEventListener('error', function (e) { errore(e.message + ' (' + e.lineno + ':' + e.colno + ')'); });
-      fetch(base + 'portale/app.html?v=' + Date.now())
-        .then(function (r) { if (!r.ok) throw new Error('GitHub ' + r.status); return r.text(); })
+      function scarica(b) { return fetch(b + 'portale/app.html?v=' + Date.now()).then(function (r) { if (!r.ok) throw new Error('GitHub ' + r.status); return r.text(); }); }
+      // Se il ramo stabile non esiste ancora, si usa main (e il resto del portale lo segue)
+      scarica(base).catch(function () { window.__BASE = riserva + 'portale/'; return scarica(riserva); })
         .then(function (t) {
           var doc = new DOMParser().parseFromString(t, 'text/html');
           doc.head.querySelectorAll('style,link').forEach(function (n) { document.head.appendChild(n); });
@@ -77,9 +85,10 @@ function doGet(e) {
           });
           var b = document.getElementById('pc-boot'); if (b) b.remove();
           script.forEach(function (s) { var x = document.createElement('script'); x.textContent = s.textContent; document.body.appendChild(x); });
+          if (window.__PROVA) { var p = document.createElement('div'); p.textContent = 'VERSIONE DI PROVA (ramo main)'; p.style.cssText = 'position:fixed;bottom:8px;left:8px;z-index:9999;background:#A8432B;color:#fff;font:700 11px sans-serif;letter-spacing:.08em;padding:5px 9px;border-radius:4px'; document.body.appendChild(p); }
         })
         .catch(function (e) { errore('avvio: ' + e.message); });
-    }.toString() + ')(' + JSON.stringify(REPO) + ')</script>';
+    }.toString() + ')(' + JSON.stringify(codice) + ',' + JSON.stringify(REPO) + ')</script>';
   return HtmlService.createHtmlOutput(boot)
     .setTitle('Portale della congregazione')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
@@ -217,17 +226,43 @@ function portale(k) {
   out.sondaggi = sondaggiPer_(io.id);
   if (!io.ambiti.length) return out; // solo sondaggio
   const sh = SpreadsheetApp.getActive().getSheetByName(FOGLIO);
-  const col = struttura_(sh).filter((x) => io.tutto || !x.riservata);
+  const col = colonnePer_(io, struttura_(sh));
   out.colonne = col;
   out.fratelli = leggiFratelli_(sh, col, io.tutto);
   if (io.tutto) out.link = ScriptApp.getService().getUrl();
   return out;
 }
 
-function rigaOggetto_(riga, r, col) {
+/* ── Minimizzazione: ogni collaboratore riceve solo le colonne del suo ambito ──
+ * Luca (tutto) riceve tutto. Gli altri ricevono: codice, nomi e alias; il gruppo solo per Reparti e Comitive;
+ * le colonne del proprio ambito; i ruoli nei reparti (in sola lettura) solo per Reparti.
+ * Sesso, nomina, servizio, ruolo nel gruppo, sigla, nucleo, stato, telefono, note e le sezioni degli altri ambiti
+ * NON lasciano il server: al loro posto arriva solo «questa casella è bloccata» (campo lk), calcolato qui. */
+const COL_IDENTITA_ = [C.id, C.nome, C.n, C.cognome, C.alias];
+function colonnePer_(io, colTutte) {
+  if (io.tutto) return colTutte;
+  const amb = io.ambiti;
+  return colTutte.filter((x) => {
+    if (x.riservata) return false;
+    if (COL_IDENTITA_.indexOf(x.c) >= 0) return true;
+    if (x.c === C.gruppo) return amb.indexOf('reparti') >= 0 || amb.indexOf('comitive') >= 0;
+    if (x.ruolo) return x.tipoRuolo === 'reparto' && amb.indexOf('reparti') >= 0;
+    if (x.c < PRIMA_ABIL && x.c !== C.reparti && x.c !== C.oem) return false; // resto dell'anagrafica di base
+    return x.ambito !== 'tutto' && amb.indexOf(x.ambito) >= 0;
+  });
+}
+
+function rigaOggetto_(riga, r, col, tutto) {
   const v = {};
   col.forEach((x) => { const val = r[x.c - 1]; v[x.c] = x.tipo === 'check' ? val === true : (val === null ? '' : String(val)); });
-  return { riga: riga, id: String(r[C.id - 1]), v: v };
+  const out = { riga: riga, id: String(r[C.id - 1]), v: v };
+  if (!tutto) {
+    // Le caselle non ammesse per questa persona, già calcolate: la pagina non riceve sesso, nomina e servizio
+    const lk = {};
+    col.forEach((x) => { if ((x.tipo === 'check' || x.ruolo) && !abilitato_(x.regola, r[C.sesso - 1], r[C.nomina - 1], r[C.servizio - 1])) lk[x.c] = true; });
+    out.lk = lk;
+  }
+  return out;
 }
 function leggiFratelli_(sh, col, tutto) {
   const dati = valori_(FOGLIO).slice(RIGA_DATI - 1);
@@ -236,7 +271,7 @@ function leggiFratelli_(sh, col, tutto) {
   dati.forEach((r, i) => {
     if (!r[C.nome - 1]) return;
     if (!tutto && r[C.stato - 1] !== 'Attivo') return;
-    out.push(rigaOggetto_(RIGA_DATI + i, r, col));
+    out.push(rigaOggetto_(RIGA_DATI + i, r, col, tutto));
   });
   return out;
 }
@@ -295,10 +330,10 @@ function salva(k, modifiche) {
     // Sigla, spunte non più ammesse e colori servono solo se cambiano sesso, nomina, servizio o ruolo
     Object.keys(toccate).forEach((riga) => { if (toccate[riga].base) sistemaRiga_(sh, Number(riga), colTutte, registro, io, toccate[riga].nomina); });
     if (registro.length) { const reg = scheda_('Registro'); reg.getRange(reg.getLastRow() + 1, 1, registro.length, 5).setValues(registro); }
-    const col = colTutte.filter((x) => io.tutto || !x.riservata);
+    const col = colonnePer_(io, colTutte);
     const righe = {};
     (modifiche || []).forEach((m) => { const r = rigaDi_(sh, m.id); if (r) righe[r] = true; });
-    return { righe: Object.keys(righe).map((r) => rigaOggetto_(Number(r), sh.getRange(Number(r), 1, 1, nc).getValues()[0], col)), errori: errori };
+    return { righe: Object.keys(righe).map((r) => rigaOggetto_(Number(r), sh.getRange(Number(r), 1, 1, nc).getValues()[0], col, io.tutto)), errori: errori };
   } finally {
     lock.releaseLock();
   }
@@ -1765,9 +1800,22 @@ function pa_caricaImmagine(k, base64, nome) {
   ruoloProgrammi_(richiedi_(k));
   return cartellaProgrammi_('cartellaImmagini', 'Programmi adunanze – immagini WhatsApp').createFile(Utilities.newBlob(Utilities.base64Decode(base64), 'image/png', nome || 'immagine.png')).getId();
 }
+/** Restituisce una foto o un'immagine del portale. Il portale gira con l'account di Luca: per questo accetta SOLO
+ *  immagini che stanno nelle due cartelle del portale (foto dei programmi e immagini WhatsApp), mai altri file del Drive. */
 function pa_foto(k, id) {
   richiedi_(k);
-  return 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes());
+  id = String(id || '');
+  if (!/^[\w-]{20,80}$/.test(id)) throw new Error('Immagine non valida.');
+  const cartelle = coppie_(foglioProgrammi_().getSheetByName('Impostazioni'));
+  const ammesse = [cartelle.cartellaFoto, cartelle.cartellaImmagini].filter(Boolean).map(String);
+  let file;
+  try { file = DriveApp.getFileById(id); } catch (e) { throw new Error('Immagine non trovata.'); }
+  const padri = file.getParents();
+  let dentro = false;
+  while (padri.hasNext()) if (ammesse.indexOf(padri.next().getId()) >= 0) { dentro = true; break; }
+  const blob = file.getBlob();
+  if (!dentro || !/^image\//.test(String(blob.getContentType()))) throw new Error('Immagine non disponibile.');
+  return 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes());
 }
 
 /* ── Invii su Telegram (solo Luca): le immagini confermate di presidente e audio/video, qualche giorno prima ──

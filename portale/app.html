@@ -280,6 +280,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
   function val(f, titolo) { var x = colByTitolo(titolo); return x ? f.v[x.c] : ''; }
   function puo(x) { var io = S.dati.io; return io.tutto || (x.ambito !== 'tutto' && io.ambiti.indexOf(x.ambito) >= 0); }
   function sbloccato(x, f) {
+    if (f.lk) return !f.lk[x.c]; // collaboratori: il server dice già quali caselle sono bloccate
     var sesso = val(f, 'Sesso'), nomina = val(f, 'Nomina'), servizio = val(f, 'Servizio');
     var anz = nomina === 'Anziano', nom = anz || nomina === 'Servitore di ministero', fr = sesso === 'Uomo';
     switch (x.regola) {
@@ -648,8 +649,8 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     var modo = S.modo || (window.innerWidth >= 900 ? 'tab' : 'lista');
     return '<div class="bar"><input type="search" id="q" placeholder="Cerca un nome" value="' + esc(S.q) + '">' +
       '<select id="fg"><option value="">Tutti i gruppi</option>' + gr.map(function (g) { return '<option' + (S.gruppo === g ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select>' +
-      '<select id="fn"><option value="">Tutti</option>' + [['nominati', 'Nominati'], ['fratelli', 'Fratelli'], ['sorelle', 'Sorelle'], ['PR', 'Pionieri regolari'], ['PA', 'Pionieri ausiliari'], ['NB', 'Non battezzati']]
-        .map(function (o) { return '<option value="' + o[0] + '"' + (S.nomina === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      (!S.dati.io.tutto ? '' : '<select id="fn"><option value="">Tutti</option>' + [['nominati', 'Nominati'], ['fratelli', 'Fratelli'], ['sorelle', 'Sorelle'], ['PR', 'Pionieri regolari'], ['PA', 'Pionieri ausiliari'], ['NB', 'Non battezzati']]
+        .map(function (o) { return '<option value="' + o[0] + '"' + (S.nomina === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') +
       '<span class="seg"><button data-modo="lista" class="' + (modo === 'lista' ? 'on' : '') + '">Elenco</button><button data-modo="tab" class="' + (modo === 'tab' ? 'on' : '') + '">Tabella</button></span>' +
       (S.dati.io.tutto ? '<button class="btn soft" data-go="nuovo">+ Nuovo</button>' : '') +
       '<span class="count">' + n + ' su ' + S.dati.fratelli.length + '</span></div>';
@@ -659,7 +660,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     var io = S.dati.io, lista = filtrati();
     var modo = S.modo || (window.innerWidth >= 900 ? 'tab' : 'lista');
     var h = testata('Anagrafica', io.tutto ? 'Puoi modificare tutto' : 'Modifichi solo il tuo ambito', 'home');
-    h += io.tutto ? '' : '<p class="nota">Le colonne colorate sono del tuo ambito e le puoi spuntare. Il resto lo vedi <b>in sola lettura</b>. Le caselle grigie non sono ammesse per quella persona.</p>';
+    h += io.tutto ? '' : '<p class="nota">Vedi solo le colonne del tuo ambito e le puoi spuntare. Le caselle grigie non sono ammesse per quella persona.</p>';
     h += barra(lista.length);
     if (modo === 'lista') {
       h += '<div class="list">' + lista.map(function (f) {
@@ -672,9 +673,9 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     }
     // tabella
     var sz = sezioni(), r1 = '', r2 = '', r3 = '';
-    var base = [['Gruppo', 92], ['Sigla', 74], ['Nomina', 84]];
+    var base = io.tutto ? [['Gruppo', 92], ['Sigla', 74], ['Nomina', 84]] : col(8) ? [['Gruppo', 92]] : [];
     r1 += '<th class="fix" rowspan="3" style="background:#3E4A59;color:#fff;font-size:11px;letter-spacing:.1em;padding:0 10px">COGNOME NOME</th>';
-    r1 += '<th colspan="' + base.length + '" style="--c:#3E4A59">Anagrafica</th>';
+    if (base.length) r1 += '<th colspan="' + base.length + '" style="--c:#3E4A59">Anagrafica</th>';
     base.forEach(function (b) { r2 += '<th style="--c:#3E4A59;--cb:' + tint('#3E4A59', .88) + ';width:' + b[1] + 'px;min-width:' + b[1] + 'px">' + b[0] + '</th>'; r3 += '<th style="--c:#3E4A59;--cb:' + tint('#3E4A59', .88) + '"></th>'; });
     sz.forEach(function (s) {
       var tuo = s.voci.some(puo);
@@ -687,7 +688,8 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     });
     var body = lista.map(function (f) {
       var n = nome(f), tr = '<tr><td class="fix" data-id="' + esc(f.id) + '"><span class="ln">' + esc(n.ln) + '</span> <span class="fn">' + esc(n.fn) + '</span></td>';
-      tr += '<td class="b">' + esc(val(f, 'Gruppo')) + '</td><td class="b"><b>' + esc(val(f, 'Sigla')) + '</b></td><td class="b">' + esc(ABBR[val(f, 'Nomina')] || '') + '</td>';
+      if (io.tutto) tr += '<td class="b">' + esc(val(f, 'Gruppo')) + '</td><td class="b"><b>' + esc(val(f, 'Sigla')) + '</b></td><td class="b">' + esc(ABBR[val(f, 'Nomina')] || '') + '</td>';
+      else if (base.length) tr += '<td class="b">' + esc(val(f, 'Gruppo')) + '</td>';
       sz.forEach(function (s) {
         s.voci.forEach(function (x) {
           var ok = sbloccato(x, f), mio = puo(x), on = f.v[x.c] === true;
@@ -726,7 +728,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
       h += '</div>';
     });
     var ruoli = S.dati.colonne.filter(function (x) { return x.ruolo; });
-    if (ruoli.length && val(f, 'Sesso') === 'Uomo') {
+    if (ruoli.length && (io.tutto ? val(f, 'Sesso') === 'Uomo' : ruoli.some(function (x) { return f.v[x.c]; }))) {
       h += '<div class="sez" style="--c:#4D5A68"><h3>Ruoli nei reparti' + (io.tutto ? '' : '<small>sola lettura</small>') + '</h3><div class="dati">' + ruoli.map(function (x) {
         var v = f.v[x.c] || '';
         if (io.tutto) return '<label>' + esc(x.titolo) + '<select data-id="' + f.id + '" data-c="' + x.c + '">' + x.opzioni.map(function (o) { return '<option value="' + esc(o) + '"' + (o === v ? ' selected' : '') + '>' + (o ? esc(o) : '—') + '</option>'; }).join('') + '</select></label>';
