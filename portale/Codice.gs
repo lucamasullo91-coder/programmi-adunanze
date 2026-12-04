@@ -31,7 +31,7 @@ const LISTE = {
   6: ['Uomo', 'Donna'],
   8: ['Agnello', 'Ciotola', 'Colasante', 'Guerrazzi', 'Muto', 'Sodano'],
   9: ['Nessuna', 'Anziano', 'Servitore di ministero'],
-  10: ['P', 'PA', 'PR', 'NB'],
+  10: ['P', 'PA', 'PR', 'NB', 'S'], // S = iscritto alla scuola di ministero, non ancora proclamatore
   11: ['', 'SGS', 'SDG', 'ASS'],
   14: ['Attivo', 'Trasferito', 'Non più attivo'],
 };
@@ -106,7 +106,7 @@ function valori_(nome) {
   }
   return MEMO_[nome];
 }
-function dimentica_(nome) { delete MEMO_[nome]; if (nome === FOGLIO) { delete MEMO_.persone; delete MEMO_.sondaggi; } if (nome === 'Sondaggi') delete MEMO_.sondaggi; if (nome === 'Impostazioni') { delete MEMO_.pulizie; delete MEMO_.postazioni; } if (nome === 'Discorsi') { delete MEMO_.discorsi; delete MEMO_.valDis; } if (nome === 'Impostazioni') { delete MEMO_.dsSchemi; delete MEMO_.valDis; } if (nome === 'Accessi') try { CacheService.getScriptCache().remove('accessi'); } catch (e) {} }
+function dimentica_(nome) { delete MEMO_[nome]; if (nome === FOGLIO) { delete MEMO_.persone; delete MEMO_.sondaggi; delete MEMO_.tuttiNomi; delete MEMO_.colAbil; } if (nome === 'Sondaggi') delete MEMO_.sondaggi; if (nome === 'Impostazioni') { delete MEMO_.pulizie; delete MEMO_.postazioni; } if (nome === 'Discorsi') { delete MEMO_.discorsi; delete MEMO_.valDis; } if (nome === 'Impostazioni') { delete MEMO_.dsSchemi; delete MEMO_.valDis; } if (nome === 'Accessi') try { CacheService.getScriptCache().remove('accessi'); } catch (e) {} }
 
 /* ───────────────────────── Accessi ───────────────────────── */
 
@@ -180,8 +180,8 @@ function struttura_(sh) {
     let ambito = ambitoSezione_(sez), tipo = 'testo', regola = String(testa[2][c - 1] || '').trim();
     const ruoli = /^RUOLI/i.test(sez);
     if (ruoli) { ambito = 'tutto'; tipo = 'lista'; regola = regola || 'fratelli'; }
-    else if (c === C.reparti) { ambito = 'reparti'; tipo = 'check'; regola = 'tutti'; }
-    else if (c === C.oem) { ambito = 'oem'; tipo = 'check'; regola = 'tutti'; }
+    else if (c === C.reparti) { ambito = 'reparti'; tipo = 'check'; regola = 'proclamatori'; }
+    else if (c === C.oem) { ambito = 'oem'; tipo = 'check'; regola = 'proclamatori'; }
     else if (c >= PRIMA_ABIL && sez.toUpperCase() !== 'NOTE') tipo = 'check';
     else if (c === C.sigla) tipo = 'calc';
     else if (LISTE[c]) tipo = 'lista';
@@ -202,12 +202,13 @@ function abilitato_(regola, sesso, nomina, servizio) {
     case 'anziani': return anziano;
     case 'nominati': return nominato;
     case 'fratelli': return fratello;
-    case 'fratelli battezzati': return fratello && servizio !== 'NB';
+    case 'fratelli battezzati': return fratello && servizio !== 'NB' && servizio !== 'S';
+    case 'proclamatori': return servizio !== 'S';
     default: return true;
   }
 }
 function sigla_(ruolo, servizio) {
-  const s = servizio && servizio !== 'P' ? servizio : '';
+  const s = servizio && servizio !== 'P' && servizio !== 'S' ? servizio : '';
   if (ruolo && s) return ruolo + ' – ' + s;
   return ruolo || s;
 }
@@ -286,6 +287,7 @@ function salva(k, modifiche) {
   lock.waitLock(20000);
   try {
     const sh = SpreadsheetApp.getActive().getSheetByName(FOGLIO);
+    aggiornaListe_(sh);
     const colTutte = struttura_(sh);
     const perC = {}; colTutte.forEach((x) => { perC[x.c] = x; });
     const nc = sh.getLastColumn();
@@ -406,9 +408,12 @@ function aggiungi(k, d) {
     vals.forEach((v) => { const m = /^F(\d+)$/.exec(String(v[0])); if (m) max = Math.max(max, Number(m[1])); });
     const id = 'F' + String(max + 1).padStart(3, '0');
     const cn = cognome + ' ' + nome;
+    if (vals.some((v) => norm_(v[1]) === norm_(cn))) throw new Error(cn + ' è già in anagrafica: se sono due persone diverse, distinguile (es. «(f)» e «(m)») e riprova.');
+    aggiornaListe_(sh);
     let pos = RIGA_DATI + vals.length;
     for (let i = 0; i < vals.length; i++) if (String(vals[i][1]).localeCompare(cn, 'it') > 0) { pos = RIGA_DATI + i; break; }
     sh.insertRowBefore(pos);
+    try { // se la scrittura fallisce, la riga appena inserita si toglie: niente righe a metà
     const riga = new Array(sh.getLastColumn()).fill('');
     riga[C.id - 1] = id; riga[C.nome - 1] = cn; riga[C.n - 1] = nome; riga[C.cognome - 1] = cognome;
     riga[C.sesso - 1] = d.sesso; riga[C.gruppo - 1] = d.gruppo; riga[C.nomina - 1] = d.nomina || 'Nessuna';
@@ -416,6 +421,8 @@ function aggiungi(k, d) {
     const col = struttura_(sh);
     col.forEach((x) => { if (x.tipo === 'check') riga[x.c - 1] = false; });
     sh.getRange(pos, 1, 1, riga.length).setValues([riga]);
+    } catch (e) { sh.deleteRow(pos); throw new Error('Non aggiunto: ' + e.message); }
+    const col = struttura_(sh);
     const reg = [[new Date(), io.id, io.nome, 'nuovo', cn + ' (' + id + ')']];
     sistemaRiga_(sh, pos, col, reg, io, true);
     const acc = scheda_('Accessi');
@@ -1297,7 +1304,7 @@ function partiProgrammi_(mese) {
   partiEsclusive_(mese).forEach((x) => {
     const nome = String(val[x.riga + ':' + x.campo] || '').trim();
     if (!nome) return;
-    const ids = idx[chiaveNome_(nome)];
+    const ids = idPersonaValido_(nome) ? [nome] : idx[chiaveNome_(nome)];
     if (ids && ids.length === 1) parti.push({ adunanza_id: x.ad, assegnata_id: ids[0], effettiva_id: null, codice: x.codice });
     else ignote.push({ adunanza_id: x.ad, nome: nome, codice: x.codice, doppi: ids || [] });
   });
@@ -1512,7 +1519,7 @@ function gruppiServizio_() {
 /** Quello che serve al foglio comitive (come in Congregation Manager) oltre al programma: colonne, gruppi, domeniche, piè di pagina, fratelli. */
 function datiFoglioComitive_(mese, cal, domeniche) {
   cal = cal || leggiImpostazione_('calendario', CALENDARIO_BASE_);
-  const fratelli = persone_().filter((p) => p.sesso === 'Uomo').map((p) => ({ id: p.id, nome: p.n, cognome: p.cognome, gruppo: p.gruppo }))
+  const fratelli = proclamatori_().filter((p) => p.sesso === 'Uomo').map((p) => ({ id: p.id, nome: p.n, cognome: p.cognome, gruppo: p.gruppo }))
     .sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome, 'it'));
   return { colonne: (cal.comitive || []).map((c, i) => ({ id: 'c' + i, giorno: Number(c.g) === 0 ? 7 : Number(c.g), ora: String(c.ora || ''), luogo: String(c.luogo || '') })),
     gruppi: gruppiServizio_(), domeniche: domeniche || domenicheMese_(mese), piede: leggiImpostazione_('comitive:piede', {}), fratelli: fratelli,
@@ -1760,10 +1767,10 @@ function pa_stato(k) {
   const valori = valoriProgramma_(ss);
   const p = persone_().find((x) => x.id === io.id) || {};
   const conReparti = !!(io.tutto || p.nominato);
-  return { email: io.nome, ruolo: ruolo, impostazioni: coppie_(ss.getSheetByName('Impostazioni')), valori: valori, podio: podioPerProgramma_(valori),
+  return { email: io.nome, ruolo: ruolo, impostazioni: coppie_(ss.getSheetByName('Impostazioni')), valori: valori, podio: podioPerProgramma_(valori), persone: personeProgrammi_(ruolo),
     conReparti: conReparti, reparti: conReparti ? repartiPerProgramma_(false) : {}, senzaWA: true, bloccati: bloccatiDiscorsi_(), cal: (io.tutto && migraDateProgramma_(valori), calendarioProgramma_()) };
 }
-function pa_salva(k, chiave, valore) {
+function pa_salva(k, chiave, valore, info) {
   const io = richiedi_(k);
   const ruolo = ruoloProgrammi_(io);
   chiave = String(chiave);
@@ -1771,6 +1778,9 @@ function pa_salva(k, chiave, valore) {
   const ok = ruolo === 'tutto' || (ruolo === 'fs' && fine) || (ruolo === 'inf' && !fine && /-inf[-:]/.test(chiave));
   if (!ok) throw new Error('Non puoi modificare questa parte');
   if (valoriDiscorsi_()[chiave] !== undefined) throw new Error('Questo dato viene da «Appuntamenti discorsi pubblici»: si cambia lì.');
+  // Dizionario: nei campi dei nomi il Foglio conserva il codice della persona (F001), mai il nome
+  if (valore && CAMPO_NOME_.test(chiave)) valore = codiceDaNome_(String(valore));
+  if (valore && info && info.abil && idPersonaValido_(valore)) segnalaNonAbilitato_(io, valore, String(info.abil), String(info.parte || chiave));
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = foglioProgrammi_().getSheetByName('Programma');
@@ -2641,7 +2651,7 @@ const nomeCN_ = (p) => (p.cognome + ' ' + p.n).trim();
 const perCognome_ = (a, b) => (a.cognome + ' ' + a.n).localeCompare(b.cognome + ' ' + b.n, 'it');
 /** I numeri della congregazione (proclamatori attivi): anziani, servitori, pionieri, non battezzati. */
 function numeriCongregazione_() {
-  const pp = persone_(), n = (f) => pp.filter(f).length, nomina = (p) => p.riga[C.nomina - 1];
+  const pp = proclamatori_(), n = (f) => pp.filter(f).length, nomina = (p) => p.riga[C.nomina - 1];
   return { proclamatori: pp.length, anziani: n((p) => nomina(p) === 'Anziano'), servitori: n((p) => nomina(p) === 'Servitore di ministero'),
     pr: n((p) => p.servizio === 'PR'), pa: n((p) => p.servizio === 'PA'), nb: n((p) => p.servizio === 'NB') };
 }
@@ -2649,7 +2659,7 @@ function numeriCongregazione_() {
  *  del gruppo, poi l'assistente, poi gli altri in ordine alfabetico per cognome. */
 function datiGruppi_() {
   const per = {};
-  persone_().forEach((p) => { if (p.gruppo) (per[p.gruppo] = per[p.gruppo] || []).push(p); });
+  proclamatori_().forEach((p) => { if (p.gruppo) (per[p.gruppo] = per[p.gruppo] || []).push(p); });
   const ord = (p) => ({ SGS: 0, SDG: 1, ASS: 2 })[String(p.riga[C.ruolo - 1] || '')] ?? 3;
   const gruppi = Object.keys(per).map((g) => {
     const m = per[g].slice().sort((a, b) => ord(a) - ord(b) || perCognome_(a, b));
@@ -2658,7 +2668,7 @@ function datiGruppi_() {
       membri: m.map((p) => ({ nome: nomeCN_(p), sigla: String(p.riga[C.sigla - 1] || ''), capo: ord(p) < 2, ass: ord(p) === 2 })) };
   });
   gruppi.sort((a, b) => a.titolo.localeCompare(b.titolo, 'it'));
-  return { cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), gruppi: gruppi, n: persone_().length, numeri: numeriCongregazione_(), quando: iso_(new Date()) };
+  return { cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), gruppi: gruppi, n: proclamatori_().length, numeri: numeriCongregazione_(), quando: iso_(new Date()) };
 }
 /** Organigramma: ruoli degli anziani (con gli assistenti), comitato di servizio, reparti. Nomi: cognome e nome, in ordine alfabetico. */
 function datiOrganigramma_() {
@@ -3390,7 +3400,7 @@ function valoriDiscorsi_() {
   return MEMO_.valDis = out;
 }
 /** Il Foglio «Programmi adunanze» con sopra i dati dei discorsi: quello che leggono programma, bacheca e immagini WhatsApp. */
-function valoriProgramma_(ss) { return Object.assign(coppie_(ss.getSheetByName('Programma')), valoriDiscorsi_()); }
+function valoriProgramma_(ss) { return Object.assign(nomiDaCodici_(coppie_(ss.getSheetByName('Programma'))), valoriDiscorsi_()); }
 
 /** I nostri oratori fuori nel mese, come «parte» che esclude dalla turnazione reparti (uscieri, audio/video)
  * quando il discorso è lo stesso giorno della nostra adunanza del fine settimana e gli orari si sovrappongono (meno di 2 ore e mezza). */
@@ -3430,3 +3440,196 @@ function impegniDiscorsi_(io, mese) {
 }
 /** Le chiavi del programma che si cambiano solo nei discorsi (la pagina dei programmi le mostra ma non le fa modificare). */
 function bloccatiDiscorsi_() { const out = {}; Object.keys(valoriDiscorsi_()).forEach((x) => { out[x] = 1; }); return out; }
+
+/* ───────────────────────── Dizionario: codici al posto dei nomi ─────────────────────────
+ * Nei campi dei nomi dei Programmi adunanze («<riga>:chi», «<riga>:chi2» e le versioni «~prima») il Foglio conserva il codice
+ * della persona (F001). Il nome sta solo nell'anagrafica e il portale lo rimette al suo posto quando legge (nomiDaCodici_):
+ * pagina, PDF, bacheca, turnazione e immagini WhatsApp continuano a vedere i nomi. Un nome scritto a mano che non
+ * corrisponde a nessuno (o a più persone) resta testo, come prima. */
+const CAMPO_NOME_ = /:chi2?(~prima)?$/;
+
+/** Codice → nome di tutte le righe dell'anagrafica, anche trasferiti e non più attivi (lo storico deve restare leggibile). */
+function tuttiNomi_() {
+  if (MEMO_.tuttiNomi) return MEMO_.tuttiNomi;
+  const m = {};
+  valori_(FOGLIO).slice(RIGA_DATI - 1).forEach((r) => {
+    const id = String(r[C.id - 1] || '').trim();
+    if (id) m[id] = (String(r[C.n - 1] || '') + ' ' + String(r[C.cognome - 1] || '')).trim() || String(r[C.nome - 1] || '');
+  });
+  return MEMO_.tuttiNomi = m;
+}
+function idPersonaValido_(v) { return /^F\d+$/.test(String(v || '')) && !!tuttiNomi_()[String(v)]; }
+
+/** Il valore da conservare nel Foglio: il codice se il nome corrisponde a una sola persona attiva, altrimenti il testo com'è. */
+function codiceDaNome_(v) {
+  v = String(v || '').trim();
+  if (!v || idPersonaValido_(v)) return v;
+  const ids = indiceNomi_()[chiaveNome_(v)];
+  return ids && ids.length === 1 ? ids[0] : v;
+}
+
+/** Le coppie del Foglio dei programmi con i codici tradotti in nomi (solo nei campi dei nomi). */
+function nomiDaCodici_(val) {
+  const nomi = tuttiNomi_();
+  Object.keys(val).forEach((k) => { if (CAMPO_NOME_.test(k) && nomi[val[k]]) val[k] = nomi[val[k]]; });
+  return val;
+}
+
+/** La chiave di un'abilitazione dell'anagrafica (sezione + titolo della colonna), uguale a quella che calcola la pagina dalla guida. */
+function chiaveTesto_(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+function chiaveAbil_(sezione, titolo) {
+  const s = chiaveTesto_(sezione), t = chiaveTesto_(titolo);
+  if (s.indexOf('fine-settimana') === 0 && s.indexOf('reparti') < 0) {
+    return { 'presidente': 'fs:presidente', 'oratore-interno': 'fs:oratore-interno', 'conduttore-torre-di-guardia': 'fs:tdg-conduttore',
+      'lettore-torre-di-guardia': 'fs:tdg-lettore', 'preghiera-finale': 'fs:preghiera-finale' }[t] || '';
+  }
+  if (s.indexOf('reparti') >= 0 || s.indexOf('comitive') >= 0 || s.indexOf('ruoli') >= 0) return '';
+  if (s.indexOf('apertura') >= 0) return { 'presidente': 'inf:presidente', 'preghiera-iniziale': 'inf:preghiera-iniziale' }[t] || '';
+  if (s.indexOf('tesori') >= 0) return { 'discorso': 'inf:tesori-discorso', 'gemme-spirituali': 'inf:gemme', 'lettura-biblica': 'inf:lettura' }[t] || '';
+  if (s.indexOf('efficaci') >= 0) return 'inf:eff:' + t;
+  if (s.indexOf('vita-cristiana') >= 0) return { 'parti': 'inf:vita-parti', 'bisogni-locali': 'inf:bisogni-locali',
+    'conduttore-studio-biblico': 'inf:studio-conduttore', 'lettore-studio-biblico': 'inf:studio-lettore' }[t] || '';
+  if (s.indexOf('chiusura') >= 0) return t === 'preghiera-finale' ? 'inf:preghiera-finale' : '';
+  return '';
+}
+/** Le colonne delle abilitazioni dei programmi: [{ c, chiave }] (dalla scheda Fratelli, quindi seguono le colonne aggiunte da Luca). */
+function colonneAbil_() {
+  if (MEMO_.colAbil) return MEMO_.colAbil;
+  const out = [];
+  struttura_(SpreadsheetApp.getActive().getSheetByName(FOGLIO)).forEach((x) => {
+    if (x.tipo !== 'check' || x.c < PRIMA_ABIL) return;
+    const k = chiaveAbil_(x.sezione, x.titolo);
+    if (k) out.push({ c: x.c, chiave: k });
+  });
+  return MEMO_.colAbil = out;
+}
+function abilPersona_(p) { return colonneAbil_().filter((x) => p.riga[x.c - 1] === true).map((x) => x.chiave); }
+
+/** Per lo «scrivi e scegli»: le persone attive con le abilitazioni dell'ambito di chi compila (niente altri dati). */
+function personeProgrammi_(ruolo) {
+  try {
+    const pref = ruolo === 'inf' ? 'inf:' : ruolo === 'fs' ? 'fs:' : '';
+    return persone_().map((p) => ({ id: p.id, nome: nomePersona_(p), cn: nomeCN_(p), al: p.alias, ab: abilPersona_(p).filter((a) => !pref || a.indexOf(pref) === 0) }))
+      .sort((a, b) => a.cn.localeCompare(b.cn, 'it'));
+  } catch (e) { return null; } // senza elenco la pagina torna alla casella di testo di prima
+}
+
+/** Scelto qualcuno senza l'abilitazione per quella parte: si salva lo stesso, ma resta nel Registro e Luca riceve un avviso. */
+function segnalaNonAbilitato_(io, id, abil, parte) {
+  try {
+    if (!/^(inf|fs):[a-z0-9:-]+$/.test(abil)) return;
+    const p = persone_().find((x) => x.id === id);
+    if (!p || abilPersona_(p).indexOf(abil) >= 0) return;
+    const testo = nomePersona_(p) + ' scelto per «' + parte.slice(0, 80) + '» senza l\'abilitazione in anagrafica';
+    scheda_('Registro').appendRow([new Date(), io.id, io.nome, 'non abilitato', testo]);
+    const chat = PropertiesService.getUserProperties().getProperty('TELEGRAM_CHAT');
+    if (chat) telegram_('sendMessage', { chat_id: chat, text: '⚠️ Programmi adunanze: ' + testo + ' (da ' + io.nome + '). Controlla l\'abilitazione.' });
+  } catch (e) { /* l'avviso non deve mai bloccare il salvataggio */ }
+}
+
+/* ── Conversione dei programmi già compilati (da lanciare a mano dall'editor, una volta) ──
+ * 1. provaConversioneNomi(): non cambia niente, scrive solo la scheda «Nomi da controllare» con quello che succederebbe.
+ * 2. convertiNomiInCodici(): copia la scheda Programma in «Programma · backup AAAA-MM-GG», poi sostituisce i nomi con i codici.
+ *    I nomi che non corrispondono a una sola persona restano com'erano e finiscono in «Nomi da controllare». */
+function provaConversioneNomi() { return conversioneNomi_(false); }
+function convertiNomiInCodici() { return conversioneNomi_(true); }
+function conversioneNomi_(scrivi) {
+  const ss = foglioProgrammi_(), sh = ss.getSheetByName('Programma');
+  if (!sh || sh.getLastRow() < 2) return 'Niente da convertire.';
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const n = sh.getLastRow() - 1, val = sh.getRange(2, 1, n, 2).getValues();
+    const idx = indiceNomi_(), nomi = tuttiNomi_();
+    const nuovi = [], dubbi = [];
+    let cambiati = 0, gia = 0;
+    val.forEach((r, i) => {
+      const k = String(r[0] || ''), v = String(r[1] || '').trim();
+      nuovi.push([r[1]]);
+      if (!k || !v || !CAMPO_NOME_.test(k)) return;
+      if (idPersonaValido_(v)) { gia++; return; }
+      const ids = idx[chiaveNome_(v)] || [];
+      if (ids.length === 1) { nuovi[i] = [ids[0]]; cambiati++; }
+      else dubbi.push([k, v, ids.length ? 'Più persone con questo nome: ' + ids.map((x) => nomi[x] + ' (' + x + ')').join(', ') : 'Nessuna persona attiva con questo nome', i + 2]);
+    });
+    if (scrivi) {
+      const oggi = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Europe/Rome', 'yyyy-MM-dd');
+      const nomeBk = 'Programma · backup ' + oggi;
+      if (!ss.getSheetByName(nomeBk)) sh.copyTo(ss).setName(nomeBk);
+      sh.getRange(2, 2, n, 1).setValues(nuovi);
+    }
+    let rep = ss.getSheetByName('Nomi da controllare');
+    if (!rep) rep = ss.insertSheet('Nomi da controllare'); else rep.clear();
+    rep.appendRow(['Chiave', 'Scritto nel programma', 'Motivo', 'Riga nella scheda Programma']);
+    if (dubbi.length) rep.getRange(2, 1, dubbi.length, 4).setValues(dubbi);
+    rep.getRange(1, 1, 1, 4).setFontWeight('bold');
+    const esito = (scrivi ? 'Convertiti ' : 'Da convertire: ') + cambiati + ' nomi · già codici: ' + gia + ' · da controllare: ' + dubbi.length + (scrivi ? ' · backup nella scheda «Programma · backup»' : ' (prova: nessun dato cambiato)');
+    if (scrivi) scheda_('Registro').appendRow([new Date(), 'Luca', 'Luca', 'conversione nomi', esito]);
+    Logger.log(esito);
+    return esito;
+  } finally { lock.releaseLock(); }
+}
+
+/** I proclamatori: le persone attive tranne chi è solo iscritto alla scuola di ministero (Servizio «S»). Contano nei numeri della
+ *  congregazione, nei gruppi di servizio e nelle comitive; gli iscritti «S» compaiono solo nelle parti dei Programmi adunanze. */
+function proclamatori_() { return persone_().filter((p) => p.servizio !== 'S'); }
+
+/** «Abilita per questa parte» dallo «scrivi e scegli»: spunta l'abilitazione in anagrafica con le stesse regole e gli stessi permessi
+ *  della pagina Anagrafica (salva). Restituisce le abilitazioni aggiornate della persona. */
+function pa_abilita(k, id, abil) {
+  const col = colonneAbil_().find((x) => x.chiave === String(abil || ''));
+  if (!col) throw new Error('Questa parte non ha una colonna di abilitazione in anagrafica.');
+  const esito = salva(k, [{ c: col.c, id: String(id), v: true }]);
+  if (esito && esito.errori && esito.errori.length) throw new Error(esito.errori.join(' '));
+  dimentica_(FOGLIO);
+  const p = persone_().find((x) => x.id === String(id));
+  return p ? abilPersona_(p) : [];
+}
+
+/* ── Anagrafica: elenchi a tendina ed eliminazione ── */
+/** Le tendine della scheda Fratelli (Sesso, Gruppo, Nomina, Servizio, Ruolo nel gruppo, Stato) seguono LISTE: quando una lista cambia
+ *  (es. il Servizio «S») il Foglio la riceve una volta sola, così non rifiuta più i valori nuovi. */
+const LISTE_VERSIONE_ = '2';
+function aggiornaListe_(sh) {
+  const pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('LISTE_V') === LISTE_VERSIONE_) return;
+  const righe = Math.max(sh.getMaxRows() - RIGA_DATI + 1, 1);
+  Object.keys(LISTE).forEach((c) => {
+    const o = LISTE[c].filter(Boolean);
+    sh.getRange(RIGA_DATI, Number(c), righe, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(o, true).setAllowInvalid(false).build());
+  });
+  pr.setProperty('LISTE_V', LISTE_VERSIONE_);
+}
+
+/** Toglie una persona inserita per errore (solo Luca). Se il suo codice è già usato nei programmi o nelle turnazioni non si cancella:
+ *  per chi si trasferisce o smette si usa lo Stato, così lo storico resta leggibile. */
+function eliminaPersona(k, id) {
+  const io = richiedi_(k, true);
+  id = String(id || '');
+  if (!/^F\d+$/.test(id)) throw new Error('Codice non valido.');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = SpreadsheetApp.getActive().getSheetByName(FOGLIO);
+    const riga = rigaDi_(sh, id);
+    if (!riga) throw new Error('Persona non trovata.');
+    const usi = usiCodice_(id);
+    if (usi) throw new Error('Non la elimino: il codice ' + id + ' è già usato in ' + usi + '. Se non fa più parte della congregazione, cambia lo Stato.');
+    const nome = String(sh.getRange(riga, C.nome).getValue());
+    sh.deleteRow(riga);
+    const acc = scheda_('Accessi'), n = acc.getLastRow();
+    if (n > 1) { const ids = acc.getRange(2, 1, n - 1, 1).getValues(); for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === id) acc.deleteRow(i + 2); }
+    scheda_('Registro').appendRow([new Date(), io.id, io.nome, 'eliminato', nome + ' (' + id + ')']);
+    dimentica_('Accessi'); dimentica_(FOGLIO);
+    return portale(k);
+  } finally { lock.releaseLock(); }
+}
+/** Dove compare già un codice: programmi adunanze, Impostazioni (turnazioni, pulizie, comitive…), discorsi. '' se da nessuna parte. */
+function usiCodice_(id) {
+  const re = new RegExp('(^|[^A-Za-z0-9])' + id + '(?![A-Za-z0-9])');
+  const dove = [];
+  try { const v = coppie_(foglioProgrammi_().getSheetByName('Programma')); if (Object.keys(v).some((x) => CAMPO_NOME_.test(x) && String(v[x]) === id)) dove.push('Programmi adunanze'); } catch (e) {}
+  ['Impostazioni', 'Discorsi', 'Risposte'].forEach((nome) => {
+    const sh = SpreadsheetApp.getActive().getSheetByName(nome);
+    if (sh && sh.getLastRow() > 0 && sh.getDataRange().getValues().some((r) => r.some((c) => re.test(String(c))))) dove.push(nome);
+  });
+  return dove.join(', ');
+}

@@ -69,3 +69,15 @@ html, body { margin: 0; background: var(--pa-bg); color: var(--pa-ink); font-fam
   .fg-r.cantico .campo.vuoto { display: none !important; }
   .campo.data { border-bottom: 0 !important; }
 }
+/* «Scrivi e scegli»: suggestions while typing */
+.pa-sug { display: grid; gap: 2px; max-height: 300px; overflow: auto; border: 1px solid var(--pa-line); border-radius: 10px; padding: 4px; }
+.pa-sug > b { margin: 6px 8px 2px; font-size: 12px; color: var(--pa-muted); font-weight: 600; letter-spacing: .03em; }
+.pa-op { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 44px; border: 0; background: none; border-radius: 8px; padding: 6px 10px; text-align: left; cursor: pointer; font: inherit; font-size: 15px; color: var(--pa-ink); }
+.pa-op:hover, .pa-op.on { background: #f6f4f0; }
+.pa-op.on { outline: 2px solid var(--pa-acc); }
+.pa-op.no { color: var(--pa-muted); }
+.pa-op i { font-style: normal; font-size: 12px; color: var(--pa-muted); }
+.pa-altri { border: 1px dashed var(--pa-line); background: none; border-radius: 8px; min-height: 40px; cursor: pointer; font: inherit; font-size: 14px; color: var(--pa-acc); font-weight: 600; }
+.pa-avviso { display: grid; gap: 8px; margin: 0; background: #fdf1dc; border: 1px solid #e0b35a; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
+.pa-avviso .pa-btn { justify-self: start; }
+.pa-avviso .pa-err { color: #a8432b; font-size: 13px; }
