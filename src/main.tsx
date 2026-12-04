@@ -60,7 +60,11 @@ type Stato = {
   mesiPubblicati?: Record<string, { inf?: boolean; fs?: boolean }>;
   /** Portal, "Pronto per WhatsApp": what this person may see, the published rotation, the saved department images. */
   wa?: StatoWA;
+  /** Portal: the people to choose from ("scrivi e scegli"), with the qualifications for the parts. Without it: free text, as before. */
+  persone?: Persona[] | null;
 };
+/** One person of the registry: code (what the sheet keeps), name as on the programs, "Cognome Nome", other spellings, qualifications. */
+type Persona = { id: string; nome: string; cn: string; al?: string; ab: string[] };
 type Bimestre = { id: string; nome: string; mesi: string[] };
 
 const conf = (window as unknown as { __CONF?: { base?: string; genera?: boolean; vista?: string; anteprima?: boolean } }).__CONF ?? {};
@@ -288,7 +292,7 @@ const TIPI_EVENTO = [
 ];
 
 type Modifica =
-  | { k: "nome"; chiave: string; etichetta: string; parte: string; valore: string }
+  | { k: "nome"; chiave: string; etichetta: string; parte: string; valore: string; abil: string | null }
   | {
       k: "carta";
       carta: Carta;
@@ -439,7 +443,7 @@ function App() {
           : r.ruolo === "Stud." ? "Studente" : r.ruolo === "Cond." ? "Conduttore" : r.tipo === "voce" ? r.titolo : (r.ruolo ?? "Nome");
     const parte =
       r.tipo === "voce" ? carta.titolo : r.tipo === "cantico" ? `Cantico ${r.titolo || ""}`.trim() : r.titolo || carta.titolo;
-    setMod({ k: "nome", chiave, etichetta, parte, valore: stato.valori[chiave] ?? "" });
+    setMod({ k: "nome", chiave, etichetta, parte, valore: stato.valori[chiave] ?? "", abil: abilitazioneDi(base, cartaId, id, k) });
   };
 
   // print: pages at real size, then the browser's dialog (Save as PDF)
@@ -644,14 +648,36 @@ function App() {
         <Pagine2 fogli={fogli} vista={vista} ruolo={stato.ruolo} tocca={tocca} rif={pagine} stampa={stampa} />
       )}
       {mod?.k === "nome" && (
-        <FinestraNome
-          m={mod}
-          chiudi={() => setMod(null)}
-          salva={(v) => {
-            void salva([[mod.chiave, v.trim()]]);
-            setMod(null);
-          }}
-        />
+        stato.persone?.length && mod.abil ? (
+          <FinestraScegli
+            m={mod}
+            persone={stato.persone}
+            chiudi={() => setMod(null)}
+            salva={(p) => {
+              // on the page the name, on the sheet the code (the server translates it back for everyone)
+              setStato((s) => {
+                if (!s) return s;
+                const v = { ...s.valori };
+                if (p) v[mod.chiave] = p.nome;
+                else delete v[mod.chiave];
+                return { ...s, valori: v };
+              });
+              chiama("salva", mod.chiave, p ? p.id : "", p && !p.ab.includes(mod.abil!) ? { abil: mod.abil, parte: mod.parte + " · " + mod.etichetta } : null).catch(
+                (e) => alert("Non salvato: " + (e as Error).message),
+              );
+              setMod(null);
+            }}
+          />
+        ) : (
+          <FinestraNome
+            m={mod}
+            chiudi={() => setMod(null)}
+            salva={(v) => {
+              void salva([[mod.chiave, v.trim()]]);
+              setMod(null);
+            }}
+          />
+        )
       )}
       {scelta && (
         <div className="pa-fin" onClick={(e) => e.target === e.currentTarget && setScelta(null)}>
@@ -845,6 +871,169 @@ function FinestraNome({
             Annulla
           </button>
           <button className="pa-btn">Salva</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/** Key of a text for the qualification keys: same rule as the server (chiaveTesto_). */
+const chiaveTesto = (x: string) =>
+  x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** Which registry qualification a name field needs, from the guide (not from one meeting's changed titles).
+ *  null: not a person to choose from the registry (congregation, time, a special meeting): free text, as before. */
+function abilitazioneDi(base: Record<string, Foglio>, cartaId: string, rigaId: string, campo: string): string | null {
+  if (campo !== "chi" && campo !== "chi2") return null;
+  for (const f of Object.values(base))
+    for (const w of f.settimane)
+      for (const c of w.carte) {
+        if (c.id !== cartaId) continue;
+        for (const z of c.sezioni) {
+          const r = z.righe.find((x) => x.id === rigaId);
+          if (!r) continue;
+          const sez = chiaveTesto(z.titolo || ""), tit = chiaveTesto(r.titolo || "");
+          if (c.tipo === "FINE") {
+            if (r.ruolo === "Presidente") return "fs:presidente";
+            if (r.tipo === "cantico" && r.ruolo === "Preghiera") return "fs:preghiera-finale";
+            if (r.tipo === "voce" && tit === "oratore" && sez.includes("discorso-pubblico")) return "fs:oratore-interno";
+            if (r.tipo === "voce" && sez.includes("torre")) return tit === "conduttore" ? "fs:tdg-conduttore" : tit === "lettore" ? "fs:tdg-lettore" : null;
+            return null;
+          }
+          if (r.ruolo === "Presidente") return "inf:presidente";
+          if (r.tipo === "cantico" && r.ruolo === "Preghiera") return sez.includes("apertura") ? "inf:preghiera-iniziale" : "inf:preghiera-finale";
+          if (r.tipo !== "parte") return null;
+          if (sez.includes("tesori")) return tit === "gemme-spirituali" ? "inf:gemme" : tit === "lettura-biblica" ? "inf:lettura" : "inf:tesori-discorso";
+          if (sez.includes("efficaci")) return "inf:eff:" + tit;
+          if (sez.includes("vita-cristiana")) {
+            if (r.ruolo === "Cond.") return campo === "chi2" ? "inf:studio-lettore" : "inf:studio-conduttore";
+            return tit.includes("bisogni-locali") ? "inf:bisogni-locali" : "inf:vita-parti";
+          }
+          return null;
+        }
+      }
+  return null;
+}
+
+/** "Scrivi e scegli": type a few letters, choose the person. Qualified people first; the others behind «Mostra altri». */
+function FinestraScegli({
+  m,
+  persone,
+  chiudi,
+  salva,
+}: {
+  m: Extract<Modifica, { k: "nome" }>;
+  persone: Persona[];
+  chiudi: () => void;
+  salva: (p: Persona | null) => void;
+}) {
+  const attuale = persone.find((p) => p.nome === m.valore) ?? null;
+  const [q, setQ] = useState(attuale ? attuale.cn : "");
+  const [scelto, setScelto] = useState<Persona | null>(attuale);
+  const [altri, setAltri] = useState(false);
+  const [sel, setSel] = useState(-1);
+  const lista = useRef<HTMLDivElement>(null);
+  const t = chiaveTesto(q);
+  const trova = (p: Persona) =>
+    !t || [p.cn, p.nome, ...(p.al ?? "").split(/[,;]/)].some((x) => chiaveTesto(x).includes(t));
+  const ab = persone.filter((p) => p.ab.includes(m.abil!) && trova(p));
+  const no = persone.filter((p) => !p.ab.includes(m.abil!) && trova(p));
+  const visibili = altri ? [...ab, ...no] : ab;
+  const scegli = (p: Persona) => {
+    setScelto(p);
+    setQ(p.cn);
+    setSel(-1);
+  };
+  const riga = (p: Persona, abile: boolean) => {
+    const i = visibili.indexOf(p);
+    return (
+      <button
+        type="button"
+        key={p.id}
+        role="option"
+        aria-selected={scelto?.id === p.id}
+        className={"pa-op" + (abile ? "" : " no") + (scelto?.id === p.id || i === sel ? " on" : "")}
+        onClick={() => scegli(p)}
+      >
+        <span>{p.cn}</span>
+        {!abile && <i>non abilitato</i>}
+      </button>
+    );
+  };
+  const nonAbile = scelto && !scelto.ab.includes(m.abil!);
+  return (
+    <div className="pa-fin" onClick={(e) => e.target === e.currentTarget && chiudi()}>
+      <form
+        className="pa-box"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (scelto) salva(scelto);
+        }}
+      >
+        <small>{m.parte}</small>
+        <label>
+          {m.etichetta}
+          <input
+            autoFocus
+            value={q}
+            placeholder="Scrivi per cercare, es. Esp"
+            autoComplete="off"
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setScelto(null);
+              setSel(-1);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                if (!visibili.length) return;
+                const n = (sel + (e.key === "ArrowDown" ? 1 : -1) + visibili.length) % visibili.length;
+                setSel(n);
+                lista.current?.querySelectorAll(".pa-op")[n]?.scrollIntoView({ block: "nearest" });
+              } else if (e.key === "Enter" && !scelto && sel >= 0 && visibili[sel]) {
+                e.preventDefault();
+                scegli(visibili[sel]!);
+              }
+            }}
+          />
+        </label>
+        {!attuale && m.valore && !scelto && <p className="pa-aiuto">Scritto prima a mano: «{m.valore}». Sceglilo dall'elenco.</p>}
+        <div className="pa-sug" role="listbox" ref={lista}>
+          <b>Abilitati a questa parte</b>
+          {ab.length ? ab.map((p) => riga(p, true)) : <p className="pa-aiuto">Nessun abilitato con queste lettere.</p>}
+          {altri ? (
+            <>
+              <b>Altri fratelli e sorelle (non abilitati)</b>
+              {no.length ? no.map((p) => riga(p, false)) : <p className="pa-aiuto">Nessuno.</p>}
+            </>
+          ) : (
+            no.length > 0 && (
+              <button type="button" className="pa-altri" onClick={() => setAltri(true)}>
+                Mostra altri ({no.length})
+              </button>
+            )
+          )}
+        </div>
+        {nonAbile && (
+          <p className="pa-avviso">
+            <b>{scelto!.nome} non è abilitato a questa parte.</b> Puoi salvare lo stesso: Luca riceverà una segnalazione per controllare
+            l'abilitazione.
+          </p>
+        )}
+        <div className="pa-azioni">
+          {m.valore && (
+            <button type="button" className="pa-btn sec" onClick={() => salva(null)}>
+              Svuota
+            </button>
+          )}
+          <span />
+          <button type="button" className="pa-btn sec" onClick={chiudi}>
+            Annulla
+          </button>
+          <button className="pa-btn" disabled={!scelto}>
+            Salva
+          </button>
         </div>
       </form>
     </div>

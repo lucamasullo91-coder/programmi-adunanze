@@ -56,6 +56,18 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 - **PDF senza finestra di stampa** in tutto il portale (la stampa mette il link del portale a piè di pagina):
   Programmi adunanze ha «Scarica PDF» (tutto) e «Scegli pagine»; gli altri fogli «Prepara PDF».
 
+### Dizionario · nomi nei Programmi adunanze
+- Nei campi dei nomi (`<riga>:chi`, `:chi2`, anche `~prima`) il Foglio «Programmi adunanze – dati» conserva il **codice** della persona (F001), non il nome.
+  Il nome sta solo nell'anagrafica: `valoriProgramma_()` lo rimette al suo posto (`nomiDaCodici_`), quindi pagina, PDF, bacheca,
+  turnazione e immagini WhatsApp vedono sempre i nomi. Leggere il Foglio dei programmi **sempre** con `valoriProgramma_()`.
+- `pa_salva` trasforma in codice ogni nome che corrisponde a una sola persona attiva (`codiceDaNome_`); un nome che non corrisponde
+  a nessuno o a più persone resta testo (casella «Nomi da controllare»).
+- **Scrivi e scegli:** chi compila sceglie dall'elenco (`FinestraScegli`). In cima gli abilitati alla parte (chiavi `inf:…`/`fs:…`,
+  uguali in `abilitazioneDi` della pagina e `chiaveAbil_` del server); «Mostra altri» fa vedere gli altri in grigio. Scegliere un non
+  abilitato è permesso: avviso a chi compila, riga nel Registro e messaggio Telegram a Luca. Congregazione dell'oratore e voci della
+  Commemorazione restano testo libero.
+- Conversione dei programmi già compilati: `provaConversioneNomi()` (solo resoconto) e `convertiNomiInCodici()` (backup della scheda + conversione), dall'editor.
+
 ### Ruoli e gruppi · Chi vede cosa
 - I ruoli stanno **solo** nell'anagrafica: sezioni «RUOLI NEI REPARTI» (Sorvegliante, Coordinatore del reparto, Assistente) e
   «RUOLI DEGLI ANZIANI» (una colonna per compito: Incaricato, Assistente; creata dal portale in fondo alla scheda Fratelli).
