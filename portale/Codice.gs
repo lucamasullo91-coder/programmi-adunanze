@@ -287,6 +287,7 @@ function salva(k, modifiche) {
   lock.waitLock(20000);
   try {
     const sh = SpreadsheetApp.getActive().getSheetByName(FOGLIO);
+    aggiornaListe_(sh);
     const colTutte = struttura_(sh);
     const perC = {}; colTutte.forEach((x) => { perC[x.c] = x; });
     const nc = sh.getLastColumn();
@@ -407,9 +408,12 @@ function aggiungi(k, d) {
     vals.forEach((v) => { const m = /^F(\d+)$/.exec(String(v[0])); if (m) max = Math.max(max, Number(m[1])); });
     const id = 'F' + String(max + 1).padStart(3, '0');
     const cn = cognome + ' ' + nome;
+    if (vals.some((v) => norm_(v[1]) === norm_(cn))) throw new Error(cn + ' è già in anagrafica: se sono due persone diverse, distinguile (es. «(f)» e «(m)») e riprova.');
+    aggiornaListe_(sh);
     let pos = RIGA_DATI + vals.length;
     for (let i = 0; i < vals.length; i++) if (String(vals[i][1]).localeCompare(cn, 'it') > 0) { pos = RIGA_DATI + i; break; }
     sh.insertRowBefore(pos);
+    try { // se la scrittura fallisce, la riga appena inserita si toglie: niente righe a metà
     const riga = new Array(sh.getLastColumn()).fill('');
     riga[C.id - 1] = id; riga[C.nome - 1] = cn; riga[C.n - 1] = nome; riga[C.cognome - 1] = cognome;
     riga[C.sesso - 1] = d.sesso; riga[C.gruppo - 1] = d.gruppo; riga[C.nomina - 1] = d.nomina || 'Nessuna';
@@ -417,6 +421,8 @@ function aggiungi(k, d) {
     const col = struttura_(sh);
     col.forEach((x) => { if (x.tipo === 'check') riga[x.c - 1] = false; });
     sh.getRange(pos, 1, 1, riga.length).setValues([riga]);
+    } catch (e) { sh.deleteRow(pos); throw new Error('Non aggiunto: ' + e.message); }
+    const col = struttura_(sh);
     const reg = [[new Date(), io.id, io.nome, 'nuovo', cn + ' (' + id + ')']];
     sistemaRiga_(sh, pos, col, reg, io, true);
     const acc = scheda_('Accessi');
@@ -3577,4 +3583,53 @@ function pa_abilita(k, id, abil) {
   dimentica_(FOGLIO);
   const p = persone_().find((x) => x.id === String(id));
   return p ? abilPersona_(p) : [];
+}
+
+/* ── Anagrafica: elenchi a tendina ed eliminazione ── */
+/** Le tendine della scheda Fratelli (Sesso, Gruppo, Nomina, Servizio, Ruolo nel gruppo, Stato) seguono LISTE: quando una lista cambia
+ *  (es. il Servizio «S») il Foglio la riceve una volta sola, così non rifiuta più i valori nuovi. */
+const LISTE_VERSIONE_ = '2';
+function aggiornaListe_(sh) {
+  const pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('LISTE_V') === LISTE_VERSIONE_) return;
+  const righe = Math.max(sh.getMaxRows() - RIGA_DATI + 1, 1);
+  Object.keys(LISTE).forEach((c) => {
+    const o = LISTE[c].filter(Boolean);
+    sh.getRange(RIGA_DATI, Number(c), righe, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(o, true).setAllowInvalid(false).build());
+  });
+  pr.setProperty('LISTE_V', LISTE_VERSIONE_);
+}
+
+/** Toglie una persona inserita per errore (solo Luca). Se il suo codice è già usato nei programmi o nelle turnazioni non si cancella:
+ *  per chi si trasferisce o smette si usa lo Stato, così lo storico resta leggibile. */
+function eliminaPersona(k, id) {
+  const io = richiedi_(k, true);
+  id = String(id || '');
+  if (!/^F\d+$/.test(id)) throw new Error('Codice non valido.');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = SpreadsheetApp.getActive().getSheetByName(FOGLIO);
+    const riga = rigaDi_(sh, id);
+    if (!riga) throw new Error('Persona non trovata.');
+    const usi = usiCodice_(id);
+    if (usi) throw new Error('Non la elimino: il codice ' + id + ' è già usato in ' + usi + '. Se non fa più parte della congregazione, cambia lo Stato.');
+    const nome = String(sh.getRange(riga, C.nome).getValue());
+    sh.deleteRow(riga);
+    const acc = scheda_('Accessi'), n = acc.getLastRow();
+    if (n > 1) { const ids = acc.getRange(2, 1, n - 1, 1).getValues(); for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === id) acc.deleteRow(i + 2); }
+    scheda_('Registro').appendRow([new Date(), io.id, io.nome, 'eliminato', nome + ' (' + id + ')']);
+    dimentica_('Accessi'); dimentica_(FOGLIO);
+    return portale(k);
+  } finally { lock.releaseLock(); }
+}
+/** Dove compare già un codice: programmi adunanze, Impostazioni (turnazioni, pulizie, comitive…), discorsi. '' se da nessuna parte. */
+function usiCodice_(id) {
+  const re = new RegExp('(^|[^A-Za-z0-9])' + id + '(?![A-Za-z0-9])');
+  const dove = [];
+  try { const v = coppie_(foglioProgrammi_().getSheetByName('Programma')); if (Object.keys(v).some((x) => CAMPO_NOME_.test(x) && String(v[x]) === id)) dove.push('Programmi adunanze'); } catch (e) {}
+  ['Impostazioni', 'Discorsi', 'Risposte'].forEach((nome) => {
+    const sh = SpreadsheetApp.getActive().getSheetByName(nome);
+    if (sh && sh.getLastRow() > 0 && sh.getDataRange().getValues().some((r) => r.some((c) => re.test(String(c))))) dove.push(nome);
+  });
+  return dove.join(', ');
 }
