@@ -285,7 +285,9 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     var anz = nomina === 'Anziano', nom = anz || nomina === 'Servitore di ministero', fr = sesso === 'Uomo';
     switch (x.regola) {
       case 'anziani': return anz; case 'nominati': return nom; case 'fratelli': return fr;
-      case 'fratelli battezzati': return fr && servizio !== 'NB'; default: return true;
+      case 'fratelli battezzati': return fr && servizio !== 'NB' && servizio !== 'S';
+      case 'proclamatori': return servizio !== 'S';
+      default: return true;
     }
   }
   function nome(f) {
@@ -343,7 +345,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     var tw = io.wa ? '<button class="tile" data-mod="whatsapp" style="--c:#25804B"><b>Pronto per WhatsApp</b><span>Le immagini della settimana per i gruppi</span></button>' : '';
     if (!io.ambiti.length) return h + '<div class="tiles">' + tileSondaggi() + tb + tw + tg + td + (io.pulizie ? '<button class="tile" data-mod="pulizie" style="--c:#A86F00"><b>Programma pulizie</b><span>Anno teocratico</span></button>' : '') + '</div><p class="nota" style="margin-top:12px">Salva questo link: è il tuo accesso personale.</p>';
     var t = '<div class="tiles">' + tb + tileSondaggi() +
-      '<button class="tile" data-go="anagrafica"><b>Anagrafica</b><span>' + S.dati.fratelli.length + ' proclamatori · abilitazioni</span></button>';
+      '<button class="tile" data-go="anagrafica"><b>Anagrafica</b><span>' + S.dati.fratelli.filter(function (f) { var st = val(f, 'Stato'); return val(f, 'Servizio') !== 'S' && (!st || st === 'Attivo'); }).length + ' proclamatori · abilitazioni</span></button>';
     if (io.tutto) {
       t += '<button class="tile" data-go="sondaggi" style="--c:#A8432B"><b>Sondaggi</b><span>Crea, invia i link, vedi le risposte</span></button>' +
         '<button class="tile" data-go="calendario" style="--c:#521F46"><b>Calendario</b><span>Orari, settimane speciali, comitive</span></button>' +
@@ -711,7 +713,8 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     var campi = S.dati.colonne.filter(function (x) { return x.c < 15 && x.titolo !== 'Cognome Nome'; });
     h += '<div class="dati">' + campi.map(function (x) {
       var v = f.v[x.c];
-      if (io.tutto && x.tipo === 'lista') return '<label>' + esc(x.titolo) + '<select data-id="' + f.id + '" data-c="' + x.c + '">' + x.opzioni.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
+      // valore vuoto o fuori elenco: una voce «— scegli —» in cima, così scegliere la prima voce vera salva davvero
+      if (io.tutto && x.tipo === 'lista') return '<label>' + esc(x.titolo) + '<select data-id="' + f.id + '" data-c="' + x.c + '">' + (x.opzioni.indexOf(v) < 0 ? '<option value="" selected>— scegli —</option>' : '') + x.opzioni.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
       if (io.tutto && x.tipo === 'testo') return '<label>' + esc(x.titolo) + '<input data-id="' + f.id + '" data-c="' + x.c + '" value="' + esc(v) + '"' + (x.c === 7 ? ' inputmode="tel"' : '') + '></label>';
       return '<label>' + esc(x.titolo) + '<span>' + (v ? esc(v) : '—') + '</span></label>';
     }).join('') + '</div>';
