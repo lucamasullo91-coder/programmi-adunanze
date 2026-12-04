@@ -144,6 +144,12 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   se il discorso è lo stesso giorno della nostra adunanza e gli orari distano meno di 2 ore e mezza.
 - Promemoria: email (dal Gmail di Luca, nome «Portale congregazione») ai soli oratori con consenso, alle scadenze scelte (30/15/7/3),
   dall'attivatore dei 15 minuti, una volta al giorno dopo l'ora scelta; agli altri il riquadro «Promemoria di oggi» con il tasto WhatsApp.
+- **Panoramica** (prima scheda per chi scrive): «I nostri oratori» (una scheda per fratello con striscia viola: appuntamenti in uscita
+  da oggi in poi con data per esteso, congregazione, «Schema n. X – tema», giorno e ora, sala; sotto gli schemi che pronuncia da
+  `discorsi:repertorio`, altrimenti quelli già usati) e «In arrivo» (mese per mese, una scheda per settimana: oratore, congregazione,
+  schema e tre stati da toccare — Contattato (`cont` in «Altro»), Ha confermato (Stato), Immagini ricevute — con `ds_segna`;
+  settimane da prenotare in rosso, senza adunanza in grigio). Chi non è in anagrafica (`txt:`) resta, con la scritta «non è in anagrafica».
+- Storico importato il 4 dic 2026 dal file «APPUNTAMENTI DISCORSI» (2026 e 2027; righe del foglio 2027 con data 2026 = stesse date nel 2027).
 - Analisi (Luca e reparto): storico per schema con date gg/mm/aaaa e oratore, schemi ripetuti nell'anno, stesso oratore/stesso schema,
   oratori frequenti, schemi mai fatti, scambi per congregazione, uscite per oratore.
 
