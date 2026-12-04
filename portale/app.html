@@ -737,6 +737,8 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     }
     var note = S.dati.colonne.filter(function (x) { return x.titolo === 'Note'; })[0];
     if (note && io.tutto) h += '<div class="dati" style="grid-template-columns:1fr"><label>Note<input data-id="' + f.id + '" data-c="' + note.c + '" value="' + esc(f.v[note.c]) + '"></label></div>';
+    if (io.tutto) h += '<div style="margin-top:22px;padding-top:14px;border-top:1px solid var(--rule)"><button class="btn" id="eliminaP" data-pers="' + esc(f.id) + '" style="background:#fff;color:#a8432b;border:1px solid #a8432b">Elimina dall\'anagrafica</button>' +
+      '<p class="nota">Solo per chi è stato inserito per errore o due volte. Per chi si trasferisce o smette, cambia lo Stato: così lo storico resta.</p></div>';
     return h + '</div>';
   }
 
@@ -963,6 +965,17 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     if (t.id === 'iStato') return srv('impostaSondaggio', S.sidG, { stato: t.value }).then(function (r) { S.inv = r; S.sond = null; disegna(); toast('Sondaggio ' + t.value); });
   }, true);
 
+  app.addEventListener('click', function (e) {
+    var el = e.target.closest('#eliminaP');
+    if (el) {
+      e.stopPropagation();
+      var fr = S.dati.fratelli.filter(function (x) { return x.id === el.dataset.pers; })[0];
+      if (!window.confirm('Eliminare ' + (fr ? val(fr, 'Cognome Nome') || el.dataset.pers : el.dataset.pers) + ' (' + el.dataset.pers + ') dall\'anagrafica? Non si può annullare.')) return;
+      el.disabled = true;
+      return srv('eliminaPersona', el.dataset.pers).then(function (d) { S.dati = d; S.acc = null; vai('anagrafica'); toast('Eliminato'); })
+        .catch(function (err) { el.disabled = false; toast(err.message, true); });
+    }
+  }, true);
   app.addEventListener('click', function (e) {
     var t = e.target.closest('[data-mod],[data-go],[data-id],[data-modo],[data-pid],[data-copia],[data-wa],[data-rig],[data-att],[data-collab],#nOk');
     if (!t) return;
