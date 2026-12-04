@@ -713,7 +713,8 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     var campi = S.dati.colonne.filter(function (x) { return x.c < 15 && x.titolo !== 'Cognome Nome'; });
     h += '<div class="dati">' + campi.map(function (x) {
       var v = f.v[x.c];
-      if (io.tutto && x.tipo === 'lista') return '<label>' + esc(x.titolo) + '<select data-id="' + f.id + '" data-c="' + x.c + '">' + x.opzioni.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
+      // valore vuoto o fuori elenco: una voce «— scegli —» in cima, così scegliere la prima voce vera salva davvero
+      if (io.tutto && x.tipo === 'lista') return '<label>' + esc(x.titolo) + '<select data-id="' + f.id + '" data-c="' + x.c + '">' + (x.opzioni.indexOf(v) < 0 ? '<option value="" selected>— scegli —</option>' : '') + x.opzioni.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
       if (io.tutto && x.tipo === 'testo') return '<label>' + esc(x.titolo) + '<input data-id="' + f.id + '" data-c="' + x.c + '" value="' + esc(v) + '"' + (x.c === 7 ? ' inputmode="tel"' : '') + '></label>';
       return '<label>' + esc(x.titolo) + '<span>' + (v ? esc(v) : '—') + '</span></label>';
     }).join('') + '</div>';
