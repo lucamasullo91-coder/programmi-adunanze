@@ -3125,7 +3125,7 @@ function discorsi_() {
     return { id: String(r[0]), tipo: String(r[1]) === 'uscita' ? 'uscita' : 'visita', data: testoCella_(r[2]).slice(0, 10), ora: dsOra_(r[3]),
       oratore: String(r[4] || ''), cong: String(r[5] || ''), schema: String(r[6] || '').trim(), cantico: String(r[7] || '').trim(),
       agg: String(r[8] || ''), ric: String(r[9] || ''), stato: String(r[10] || ''), note: String(r[11] || ''),
-      tel: String(altro.tel || ''), email: String(altro.email || ''), campi: altro.campi || {}, riga: i + 2 };
+      tel: String(altro.tel || ''), email: String(altro.email || ''), campi: altro.campi || {}, cont: !!altro.cont, riga: i + 2 };
   });
 }
 /** «10:00» anche quando il Foglio ha trasformato l'orario in una data. */
@@ -3174,7 +3174,7 @@ function ds_stato(k, anno) {
     .sort((a, b) => (a.cognome + ' ' + a.nome).localeCompare(b.cognome + ' ' + b.nome, 'it'));
   const lista = discorsi_().map((d) => {
     const x = { id: d.id, tipo: d.tipo, data: d.data, ora: d.ora, oratore: d.oratore, nome: d.tipo === 'uscita' ? dsNome_(d.oratore) : d.oratore, cong: d.cong, schema: d.schema,
-      cantico: d.cantico, agg: d.agg, ric: d.ric, stato: d.stato, note: d.note, campi: d.campi };
+      cantico: d.cantico, agg: d.agg, ric: d.ric, stato: d.stato, note: d.note, campi: d.campi, cont: d.cont };
     if (scrive) { x.tel = d.tel; x.email = d.email; }
     return x;
   });
@@ -3182,7 +3182,7 @@ function ds_stato(k, anno) {
   const cal = leggiImpostazione_('calendario', CALENDARIO_BASE_);
   return { livello: liv, tutto: !!io.tutto, oggi: oggi, anno: anno, settimane: dsSettimane_(anno), discorsi: lista, schemi: dsSchemi_(),
     congregazioni: imp.congregazioni, campi: imp.campi, promemoria: scrive ? imp.promemoria : null, oratori: oratori,
-    colonnaOratori: col ? col.titolo : '', reparto: repartoDiscorsi_(), periodi: cal.periodi || [],
+    colonnaOratori: col ? col.titolo : '', reparto: repartoDiscorsi_(), periodi: cal.periodi || [], repertorio: leggiImpostazione_('discorsi:repertorio', {}),
     cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), quota: scrive && io.tutto ? quotaEmail_() : null };
 }
 
@@ -3191,14 +3191,14 @@ function dsPulisci_(d) {
   const t = (v, n) => String(v == null ? '' : v).trim().slice(0, n || 120);
   const x = { tipo: d.tipo === 'uscita' ? 'uscita' : 'visita', data: t(d.data, 10), ora: dsOra_(d.ora), oratore: t(d.oratore), cong: t(d.cong), schema: t(d.schema, 6).replace(/[^\d]/g, ''),
     cantico: t(d.cantico, 6).replace(/[^\d]/g, ''), agg: ['Sì', 'No'].indexOf(d.agg) >= 0 ? d.agg : '', ric: ['Sì', 'No'].indexOf(d.ric) >= 0 ? d.ric : '',
-    stato: DS_STATI_.indexOf(d.stato) >= 0 ? d.stato : 'Da confermare', note: t(d.note, 500), tel: t(d.tel, 40), email: t(d.email, 120), campi: {} };
+    stato: DS_STATI_.indexOf(d.stato) >= 0 ? d.stato : 'Da confermare', note: t(d.note, 500), tel: t(d.tel, 40), email: t(d.email, 120), campi: {}, cont: !!d.cont };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data)) throw new Error('Manca la data.');
   if (x.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email)) throw new Error('L\'email non sembra giusta.');
   Object.keys(d.campi || {}).slice(0, 30).forEach((c) => { const v = t(d.campi[c], 300); if (v) x.campi[String(c).slice(0, 40)] = v; });
   return x;
 }
 function dsRiga_(id, x, io) {
-  const altro = {}; if (x.tel) altro.tel = x.tel; if (x.email) altro.email = x.email; if (Object.keys(x.campi).length) altro.campi = x.campi;
+  const altro = {}; if (x.tel) altro.tel = x.tel; if (x.email) altro.email = x.email; if (Object.keys(x.campi).length) altro.campi = x.campi; if (x.cont) altro.cont = true;
   return [id, x.tipo, x.data, x.ora, x.oratore, x.cong, x.schema, x.cantico, x.agg, x.ric, x.stato, x.note, Object.keys(altro).length ? JSON.stringify(altro) : '', new Date(), io.nome];
 }
 /** Nuovo appuntamento o modifica (d.id). Nel calendario degli oratori in visita c'è un solo discorso per adunanza. */
@@ -3632,4 +3632,28 @@ function usiCodice_(id) {
     if (sh && sh.getLastRow() > 0 && sh.getDataRange().getValues().some((r) => r.some((c) => re.test(String(c))))) dove.push(nome);
   });
   return dove.join(', ');
+}
+
+/** Panoramica: segna in un tocco «contattato», «ha confermato», «immagini ricevute» di un appuntamento (chi scrive). */
+function ds_segna(k, id, campo, valore, anno) {
+  const io = dsScrittore_(k);
+  if (['cont', 'conf', 'ric'].indexOf(campo) < 0) throw new Error('Campo non valido.');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    dimentica_('Discorsi');
+    const x = discorsi_().find((y) => y.id === String(id));
+    if (!x) throw new Error('Appuntamento non trovato.');
+    const sh = dsScheda_(), si = !!valore;
+    if (campo === 'conf') sh.getRange(x.riga, 11).setValue(si ? 'Confermato' : 'Da confermare');
+    else if (campo === 'ric') sh.getRange(x.riga, 10).setValue(si ? 'Sì' : 'No');
+    else {
+      let altro = {}; try { altro = JSON.parse(String(sh.getRange(x.riga, 13).getValue() || '{}')); } catch (e) { altro = {}; }
+      if (si) altro.cont = true; else delete altro.cont;
+      sh.getRange(x.riga, 13).setValue(Object.keys(altro).length ? JSON.stringify(altro) : '');
+    }
+    sh.getRange(x.riga, 14, 1, 2).setValues([[new Date(), io.nome]]);
+    dimentica_('Discorsi');
+  } finally { lock.releaseLock(); }
+  registroUnaVolta_(io, 'discorsi', 'appuntamenti dei discorsi modificati');
+  return ds_stato(k, anno);
 }

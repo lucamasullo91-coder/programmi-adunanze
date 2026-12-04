@@ -9,7 +9,7 @@
   const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
   const MESI3 = MESI.map((m) => m.slice(0, 3));
   const GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
-  const U = { anno: 0, d: null, carico: false, tab: 'cal', lato: 'visita', form: null, schemi: null, imp: null, filtro: 'tutto', cerca: '' };
+  const U = { anno: 0, d: null, carico: false, tab: 'pano', mese: '', lato: 'visita', form: null, schemi: null, imp: null, filtro: 'tutto', cerca: '' };
 
   const dt = (s) => { const [y, m, g] = String(s).split('-').map(Number); return new Date(Date.UTC(y, m - 1, g)); };
   const piu = (s, n) => { const d = dt(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -115,6 +115,83 @@
     .ds-f{grid-template-columns:1fr}
   }`;
   document.head.appendChild(css);
+
+  /* ── Panoramica: i nostri oratori (appuntamenti in uscita e schemi) e chi arriva, mese per mese ── */
+  const cssP = document.createElement('style');
+  cssP.textContent = `
+  .dp-h{font-size:17px;margin:18px 0 4px}.dp-sub{margin:0 0 10px;color:var(--slate);font-size:13.5px}
+  .dp-g{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr))}
+  .dp-c{background:#fff;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+  .dp-b{background:${VIOLA};color:#fff;padding:9px 13px;display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .dp-b b{font-family:'Fira Sans Condensed','Fira Sans',sans-serif;font-size:17px;letter-spacing:.02em}.dp-b span{font-size:12.5px;opacity:.85}
+  .dp-c.buco .dp-b{background:#A8432B}.dp-c.ev .dp-b{background:#6B7480}
+  .dp-a{padding:9px 13px;border-top:1px solid var(--rule)}.dp-a:first-of-type{border-top:0}
+  .dp-a .d{font-family:'Fira Sans Condensed','Fira Sans',sans-serif;font-weight:700;color:${VIOLA};font-size:14.5px;letter-spacing:.02em}
+  .dp-a .c{font-weight:600;font-size:15px}.dp-a .r{font-size:14px}.dp-a .r i{font-style:normal;color:var(--slate)}.dp-a .s{font-size:13px;color:var(--slate)}
+  .dp-sch{display:flex;flex-wrap:wrap;gap:5px;padding:9px 13px 11px;border-top:1px solid var(--rule);background:#F6F4F0}
+  .dp-sch b{width:100%;font-size:11px;color:var(--slate);letter-spacing:.05em}.dp-sch span{font-size:12.5px;background:#F1E6EE;border-radius:6px;padding:2px 7px}
+  .dp-v{padding:10px 13px;color:var(--slate);font-size:13.5px}
+  .dp-st{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+  .dp-p{font:inherit;font-size:12.5px;font-weight:600;border-radius:999px;padding:5px 11px;border:0;min-height:32px;cursor:pointer}
+  .dp-p.ok{background:#E3F2E8;color:#2F7A4F}.dp-p.no{background:#FBE9E4;color:#A8432B}.dp-p.fx{cursor:default}
+  .dp-m{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}
+  .dp-m button{font:inherit;font-size:13.5px;border:1px solid var(--rule);background:#fff;border-radius:999px;padding:6px 12px;white-space:nowrap;cursor:pointer;min-height:36px}
+  .dp-m button.on{background:${VIOLA};border-color:${VIOLA};color:#fff}`;
+  document.head.appendChild(cssP);
+  const anno4 = (s) => s.slice(0, 4);
+  const lungoAnno = (s) => lungo(s) + ' ' + anno4(s);
+  const Cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  function giornoOra(x) {
+    const c = congDi(x.cong), g = GIORNI[dt(x.data).getUTCDay()], o = x.ora || c.ora || '';
+    return Cap(g) + (o ? ' alle ' + o : '');
+  }
+  function schemaTesto(n, T) { return n ? 'Schema n. ' + esc(n) + (T[n] && T[n].tema ? ' <i>– ' + esc(T[n].tema) + '</i>' : '') : '<i>Schema da definire</i>'; }
+  function nostriOratori() {
+    const T = temi(), oggi = U.d.oggi, rep = U.d.repertorio || {}, per = {};
+    const metti = (id, nome) => { if (!per[id]) per[id] = { id: id, nome: nome, usc: [] }; return per[id]; };
+    (U.d.oratori || []).forEach((o) => metti(o.id, (o.nome + ' ' + o.cognome).trim()));
+    U.d.discorsi.filter((x) => x.tipo === 'uscita' && x.oratore).forEach((x) => metti(x.oratore, x.nome).usc.push(x));
+    Object.keys(rep).forEach((id) => metti(id, id.indexOf('txt:') === 0 ? id.slice(4) : id));
+    const lista = Object.values(per).sort((a, b) => a.nome.split(' ').slice(-1)[0].localeCompare(b.nome.split(' ').slice(-1)[0], 'it'));
+    return lista.map((o) => {
+      const fut = o.usc.filter((x) => x.data >= oggi && x.stato !== 'Annullato').sort((a, b) => a.data.localeCompare(b.data));
+      const fatti = o.usc.filter((x) => x.data < oggi && x.stato !== 'Annullato');
+      const sch = (rep[o.id] && rep[o.id].length ? rep[o.id].map(String) : Array.from(new Set(o.usc.map((x) => x.schema).filter(Boolean)))).sort((a, b) => a - b);
+      const fuori = o.id.indexOf('txt:') === 0;
+      return '<article class="dp-c"><div class="dp-b"><b>' + esc(o.nome.toUpperCase()) + '</b><span>' + (fuori ? 'non è in anagrafica · ' : '') + fut.length + (fut.length === 1 ? ' appuntamento' : ' appuntamenti') + (fatti.length ? ' · ' + fatti.length + ' svolti' : '') + '</span></div>' +
+        (fut.length ? fut.map((x) => { const c = congDi(x.cong); return '<div class="dp-a"' + (scrive() ? ' data-ds="apri" data-id="' + esc(x.id) + '" style="cursor:pointer"' : '') + '><div class="d">' + esc(lungoAnno(x.data)) + '</div><div class="c">' + esc(x.cong || 'Congregazione da indicare') + '</div><div class="r">' + schemaTesto(x.schema, T) + '</div><div class="r">' + esc(giornoOra(x)) + '</div>' + (c.sala ? '<div class="s">' + esc(c.sala) + '</div>' : '') + (x.stato === 'Da confermare' ? '' : '') + '</div>'; }).join('') : '<div class="dp-v">Nessun appuntamento in programma.</div>') +
+        (sch.length ? '<div class="dp-sch"><b>SCHEMI CHE PRONUNCIA</b>' + sch.map((n) => '<span>n. ' + esc(n) + (T[n] && T[n].tema ? ' – ' + esc(T[n].tema) : '') + '</span>').join('') + '</div>' : '') + '</article>';
+    }).join('');
+  }
+  function inArrivo() {
+    const T = temi(), oggi = U.d.oggi, lun0 = lunedi(oggi), sc = scrive();
+    const per = {};
+    U.d.settimane.filter((w) => w.al >= oggi).forEach((w) => { per[w.lunedi] = { w: w, x: null }; });
+    U.d.discorsi.filter((x) => x.tipo === 'visita' && x.stato !== 'Annullato' && lunedi(x.data) >= lun0).forEach((x) => { const l = lunedi(x.data); per[l] = per[l] || { w: null, x: null }; per[l].x = x; });
+    const sett = Object.keys(per).sort();
+    const mesi = Array.from(new Set(sett.map((l) => (per[l].x ? per[l].x.data : (per[l].w.data || l)).slice(0, 7))));
+    if (!mesi.length) return '<p class="nota">Nessun appuntamento in arrivo.</p>';
+    if (mesi.indexOf(U.mese) < 0) U.mese = mesi[0];
+    const buchi = (m) => sett.filter((l) => { const r = per[l]; return !r.x && r.w && !r.w.evento && (r.w.data || l).slice(0, 7) === m; }).length;
+    let h = '<div class="dp-m">' + mesi.map((m) => { const n = buchi(m); return '<button data-ds="pmese" data-v="' + m + '" class="' + (m === U.mese ? 'on' : '') + '">' + Cap(MESI[+m.slice(5) - 1]) + ' ' + m.slice(0, 4) + (n ? ' · ' + n + ' da prenotare' : '') + '</button>'; }).join('') + '</div><div class="dp-g">';
+    const pill = (x, campo, si, testoSi, testoNo) => sc ? '<button class="dp-p ' + (si ? 'ok' : 'no') + '" data-ds="segna" data-id="' + esc(x.id) + '" data-c="' + campo + '" data-v="' + (si ? 0 : 1) + '">' + (si ? '✓ ' + testoSi : testoNo) + '</button>' : '<span class="dp-p fx ' + (si ? 'ok' : 'no') + '">' + (si ? '✓ ' + testoSi : testoNo) + '</span>';
+    sett.forEach((l) => {
+      const r = per[l], x = r.x, w = r.w, data = x ? x.data : (w.data || l);
+      if (data.slice(0, 7) !== U.mese) return;
+      if (!x && w && w.evento) { h += '<article class="dp-c ev"><div class="dp-b"><b>SETTIMANA DEL ' + esc(lungoAnno(l).replace(/^\S+ /, '')) + '</b></div><div class="dp-a"><div class="c">' + esc(w.evento) + '</div><div class="r"><i>Niente discorso pubblico questa settimana</i></div></div></article>'; return; }
+      const ora = w && w.ora ? '<span>alle ' + esc(w.ora) + '</span>' : '';
+      if (!x) { h += '<article class="dp-c buco"><div class="dp-b"><b>' + esc(lungoAnno(data)) + '</b>' + ora + '</div><div class="dp-a"' + (sc ? ' data-ds="apri" data-tipo="visita" data-data="' + esc(data) + '" style="cursor:pointer"' : '') + '><div class="c">Nessun oratore</div><div class="r"><i>Settimana da prenotare' + (sc ? ' · tocca per aggiungere' : '') + '</i></div></div></article>'; return; }
+      const img = servonoImmagini(x, T);
+      h += '<article class="dp-c"><div class="dp-b"><b>' + esc(lungoAnno(x.data)) + '</b>' + ora + '</div><div class="dp-a"><div class="c"' + (sc ? ' data-ds="apri" data-id="' + esc(x.id) + '" style="cursor:pointer"' : '') + '>' + esc(x.nome || x.oratore) + '</div><div class="r">' + esc(x.cong || 'Congregazione da indicare') + '</div><div class="r">' + schemaTesto(x.schema, T) + '</div>' +
+        '<div class="dp-st">' + pill(x, 'cont', x.cont, 'Contattato', 'Da contattare') + pill(x, 'conf', x.stato === 'Confermato', 'Ha confermato', 'Conferma da chiedere') +
+        (img ? pill(x, 'ric', x.ric === 'Sì', 'Immagini ricevute', 'Immagini da ricevere') : '<span class="dp-p fx ok">Senza immagini</span>') + '</div></div></article>';
+    });
+    return h + '</div>';
+  }
+  function vistaPano() {
+    return '<h3 class="dp-h">I nostri oratori</h3><p class="dp-sub">Gli appuntamenti presi per ogni fratello, anche per il prossimo anno, e gli schemi che pronuncia.</p><div class="dp-g">' + nostriOratori() + '</div>' +
+      '<h3 class="dp-h" style="margin-top:26px">In arrivo</h3><p class="dp-sub">Settimana per settimana, chi viene da noi e cosa manca ancora' + (scrive() ? ' (tocca un riquadro colorato per segnarlo)' : '') + '.</p>' + inArrivo();
+  }
 
   function carica(anno) {
     U.carico = true;
@@ -483,15 +560,16 @@
     const h0 = P.testata('Appuntamenti discorsi pubblici', U.d ? 'Anno teocratico ' + U.d.anno + '/' + (U.d.anno + 1) : '', 'home');
     if (!U.d) { if (!U.carico) carica(U.anno); return h0 + '<p class="nota">Carico…</p>'; }
     const sc = scrive();
-    const tabs = [['cal', 'Calendario']].concat(sc ? [['nuovo', '+ Nuovo appuntamento']] : []).concat([['schemi', 'Elenco schemi']]).concat(sc ? [['analisi', 'Analisi'], ['imp', 'Impostazioni']] : []);
-    if (!tabs.some((t) => t[0] === U.tab)) U.tab = 'cal';
+    const tabs = (sc ? [['pano', 'Panoramica']] : []).concat([['cal', 'Calendario']]).concat(sc ? [['nuovo', '+ Nuovo appuntamento']] : []).concat([['schemi', 'Elenco schemi']]).concat(sc ? [['analisi', 'Analisi'], ['imp', 'Impostazioni']] : []);
+    if (!tabs.some((t) => t[0] === U.tab)) U.tab = tabs[0][0];
     let h = h0 + '<div class="ds-bar"><div class="ds-seg">' + tabs.map((t) => '<button data-ds="tab" data-v="' + t[0] + '" class="' + (U.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>';
     if (U.tab === 'cal' || U.tab === 'analisi') h += '<span class="ds-anno" style="margin-left:auto"><button data-ds="anno" data-v="-1" aria-label="Anno prima">‹</button>' + U.anno + '/' + (U.anno + 1) + '<button data-ds="anno" data-v="1" aria-label="Anno dopo">›</button></span>';
     h += '</div>';
     const D = U.d;
     if (sc && !D.reparto) h += '<div class="ds-warn">In anagrafica manca ancora il reparto <b>Appuntamenti discorsi pubblici</b> (sezione «Ruoli nei reparti»): finché manca, la sezione la vedi solo tu (e in sola lettura chi compila il fine settimana).' +
       (D.tutto ? ' <button class="btn small" data-ds="creaReparto" style="margin-left:6px">Aggiungi il reparto</button>' : '') + '</div>';
-    if (U.tab === 'cal') {
+    if (U.tab === 'pano') h += vistaPano();
+    else if (U.tab === 'cal') {
       h += '<div class="ds-bar"><div class="ds-seg g"><button data-ds="lato" data-v="visita" class="' + (U.lato === 'visita' ? 'on' : '') + '">Oratori in visita</button><button data-ds="lato" data-v="uscita" class="' + (U.lato === 'uscita' ? 'on' : '') + '">Oratori in uscita</button></div></div>';
       if (U.form && sc) h += datalist() + '<section class="ds-box' + (U.form.tipo === 'uscita' ? ' g' : '') + '" style="margin-bottom:14px"><header><div><small>' + esc(U.form.id ? 'MODIFICA' : 'NUOVO APPUNTAMENTO') + '</small><b>' + (U.form.tipo === 'visita' ? 'ORATORE IN VISITA' : 'ORATORE IN USCITA') + '</b></div><button data-ds="chiudi" aria-label="Chiudi">−</button></header>' + scheda(U.form) + '</section>';
       h += waOggi() + controlli() + (U.lato === 'visita' ? tabellaVisita() : tabellaUscita());
@@ -529,6 +607,8 @@
     const k = u.dataset.ds, I = U.imp;
     if (k === 'tab') { U.tab = u.dataset.v; U.form = null; U.cerca = ''; return P.disegna(); }
     if (k === 'lato') { U.lato = u.dataset.v; U.form = null; return rd(); }
+    if (k === 'pmese') { U.mese = u.dataset.v; return rd(); }
+    if (k === 'segna') { u.disabled = true; return dopo(P.srv('ds_segna', u.dataset.id, u.dataset.c, u.dataset.v === '1', U.anno)).catch(() => { u.disabled = false; }); }
     if (k === 'anno') { U.anno += Number(u.dataset.v); U.d = null; U.form = null; return P.disegna(); }
     if (k === 'filtro') { U.filtro = u.dataset.v; return rd(); }
     if (k === 'apri') {
@@ -536,6 +616,7 @@
       const x = u.dataset.id ? U.d.discorsi.find((y) => y.id === u.dataset.id) : null;
       U.form = x ? JSON.parse(JSON.stringify(x)) : nuovoRec(u.dataset.tipo, u.dataset.data);
       if (x && x.tipo === 'visita') U.form.oratore = x.nome;
+      if (U.tab === 'pano') { U.tab = 'cal'; U.lato = x ? x.tipo : (u.dataset.tipo || 'visita'); } // la scheda si apre nel calendario
       if (U.tab !== 'nuovo') window.scrollTo(0, 0);
       return U.tab === 'nuovo' ? rd() : P.disegna();
     }
