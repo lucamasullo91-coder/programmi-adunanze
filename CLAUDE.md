@@ -66,6 +66,11 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   uguali in `abilitazioneDi` della pagina e `chiaveAbil_` del server); «Mostra altri» fa vedere gli altri in grigio. Scegliere un non
   abilitato è permesso: avviso a chi compila, riga nel Registro e messaggio Telegram a Luca. Congregazione dell'oratore e voci della
   Commemorazione restano testo libero.
+- Nell'avviso del non abilitato c'è «Abilita … per questa parte» (`pa_abilita` → `salva`, stessi permessi e regole dell'anagrafica):
+  l'abilitazione si compila mentre si fanno i programmi; Telegram avvisa solo se si salva senza abilitare.
+- **Servizio «S»** = iscritto alla scuola di ministero, non ancora proclamatore: entra nelle parti dei Programmi adunanze
+  (regole «tutti» e «fratelli»), non in «fratelli battezzati», reparti, OEM (`proclamatori`), comitive, gruppi di servizio e numeri
+  della congregazione (`proclamatori_()`); nessuna sigla.
 - Conversione dei programmi già compilati: `provaConversioneNomi()` (solo resoconto) e `convertiNomiInCodici()` (backup della scheda + conversione), dall'editor.
 
 ### Ruoli e gruppi · Chi vede cosa

@@ -78,4 +78,6 @@ html, body { margin: 0; background: var(--pa-bg); color: var(--pa-ink); font-fam
 .pa-op.no { color: var(--pa-muted); }
 .pa-op i { font-style: normal; font-size: 12px; color: var(--pa-muted); }
 .pa-altri { border: 1px dashed var(--pa-line); background: none; border-radius: 8px; min-height: 40px; cursor: pointer; font: inherit; font-size: 14px; color: var(--pa-acc); font-weight: 600; }
-.pa-avviso { margin: 0; background: #fdf1dc; border: 1px solid #e0b35a; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
+.pa-avviso { display: grid; gap: 8px; margin: 0; background: #fdf1dc; border: 1px solid #e0b35a; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
+.pa-avviso .pa-btn { justify-self: start; }
+.pa-avviso .pa-err { color: #a8432b; font-size: 13px; }

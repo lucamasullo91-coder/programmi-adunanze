@@ -31,7 +31,7 @@ const LISTE = {
   6: ['Uomo', 'Donna'],
   8: ['Agnello', 'Ciotola', 'Colasante', 'Guerrazzi', 'Muto', 'Sodano'],
   9: ['Nessuna', 'Anziano', 'Servitore di ministero'],
-  10: ['P', 'PA', 'PR', 'NB'],
+  10: ['P', 'PA', 'PR', 'NB', 'S'], // S = iscritto alla scuola di ministero, non ancora proclamatore
   11: ['', 'SGS', 'SDG', 'ASS'],
   14: ['Attivo', 'Trasferito', 'Non più attivo'],
 };
@@ -180,8 +180,8 @@ function struttura_(sh) {
     let ambito = ambitoSezione_(sez), tipo = 'testo', regola = String(testa[2][c - 1] || '').trim();
     const ruoli = /^RUOLI/i.test(sez);
     if (ruoli) { ambito = 'tutto'; tipo = 'lista'; regola = regola || 'fratelli'; }
-    else if (c === C.reparti) { ambito = 'reparti'; tipo = 'check'; regola = 'tutti'; }
-    else if (c === C.oem) { ambito = 'oem'; tipo = 'check'; regola = 'tutti'; }
+    else if (c === C.reparti) { ambito = 'reparti'; tipo = 'check'; regola = 'proclamatori'; }
+    else if (c === C.oem) { ambito = 'oem'; tipo = 'check'; regola = 'proclamatori'; }
     else if (c >= PRIMA_ABIL && sez.toUpperCase() !== 'NOTE') tipo = 'check';
     else if (c === C.sigla) tipo = 'calc';
     else if (LISTE[c]) tipo = 'lista';
@@ -202,12 +202,13 @@ function abilitato_(regola, sesso, nomina, servizio) {
     case 'anziani': return anziano;
     case 'nominati': return nominato;
     case 'fratelli': return fratello;
-    case 'fratelli battezzati': return fratello && servizio !== 'NB';
+    case 'fratelli battezzati': return fratello && servizio !== 'NB' && servizio !== 'S';
+    case 'proclamatori': return servizio !== 'S';
     default: return true;
   }
 }
 function sigla_(ruolo, servizio) {
-  const s = servizio && servizio !== 'P' ? servizio : '';
+  const s = servizio && servizio !== 'P' && servizio !== 'S' ? servizio : '';
   if (ruolo && s) return ruolo + ' – ' + s;
   return ruolo || s;
 }
@@ -1512,7 +1513,7 @@ function gruppiServizio_() {
 /** Quello che serve al foglio comitive (come in Congregation Manager) oltre al programma: colonne, gruppi, domeniche, piè di pagina, fratelli. */
 function datiFoglioComitive_(mese, cal, domeniche) {
   cal = cal || leggiImpostazione_('calendario', CALENDARIO_BASE_);
-  const fratelli = persone_().filter((p) => p.sesso === 'Uomo').map((p) => ({ id: p.id, nome: p.n, cognome: p.cognome, gruppo: p.gruppo }))
+  const fratelli = proclamatori_().filter((p) => p.sesso === 'Uomo').map((p) => ({ id: p.id, nome: p.n, cognome: p.cognome, gruppo: p.gruppo }))
     .sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome, 'it'));
   return { colonne: (cal.comitive || []).map((c, i) => ({ id: 'c' + i, giorno: Number(c.g) === 0 ? 7 : Number(c.g), ora: String(c.ora || ''), luogo: String(c.luogo || '') })),
     gruppi: gruppiServizio_(), domeniche: domeniche || domenicheMese_(mese), piede: leggiImpostazione_('comitive:piede', {}), fratelli: fratelli,
@@ -2644,7 +2645,7 @@ const nomeCN_ = (p) => (p.cognome + ' ' + p.n).trim();
 const perCognome_ = (a, b) => (a.cognome + ' ' + a.n).localeCompare(b.cognome + ' ' + b.n, 'it');
 /** I numeri della congregazione (proclamatori attivi): anziani, servitori, pionieri, non battezzati. */
 function numeriCongregazione_() {
-  const pp = persone_(), n = (f) => pp.filter(f).length, nomina = (p) => p.riga[C.nomina - 1];
+  const pp = proclamatori_(), n = (f) => pp.filter(f).length, nomina = (p) => p.riga[C.nomina - 1];
   return { proclamatori: pp.length, anziani: n((p) => nomina(p) === 'Anziano'), servitori: n((p) => nomina(p) === 'Servitore di ministero'),
     pr: n((p) => p.servizio === 'PR'), pa: n((p) => p.servizio === 'PA'), nb: n((p) => p.servizio === 'NB') };
 }
@@ -2652,7 +2653,7 @@ function numeriCongregazione_() {
  *  del gruppo, poi l'assistente, poi gli altri in ordine alfabetico per cognome. */
 function datiGruppi_() {
   const per = {};
-  persone_().forEach((p) => { if (p.gruppo) (per[p.gruppo] = per[p.gruppo] || []).push(p); });
+  proclamatori_().forEach((p) => { if (p.gruppo) (per[p.gruppo] = per[p.gruppo] || []).push(p); });
   const ord = (p) => ({ SGS: 0, SDG: 1, ASS: 2 })[String(p.riga[C.ruolo - 1] || '')] ?? 3;
   const gruppi = Object.keys(per).map((g) => {
     const m = per[g].slice().sort((a, b) => ord(a) - ord(b) || perCognome_(a, b));
@@ -2661,7 +2662,7 @@ function datiGruppi_() {
       membri: m.map((p) => ({ nome: nomeCN_(p), sigla: String(p.riga[C.sigla - 1] || ''), capo: ord(p) < 2, ass: ord(p) === 2 })) };
   });
   gruppi.sort((a, b) => a.titolo.localeCompare(b.titolo, 'it'));
-  return { cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), gruppi: gruppi, n: persone_().length, numeri: numeriCongregazione_(), quando: iso_(new Date()) };
+  return { cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), gruppi: gruppi, n: proclamatori_().length, numeri: numeriCongregazione_(), quando: iso_(new Date()) };
 }
 /** Organigramma: ruoli degli anziani (con gli assistenti), comitato di servizio, reparti. Nomi: cognome e nome, in ordine alfabetico. */
 function datiOrganigramma_() {
@@ -3560,4 +3561,20 @@ function conversioneNomi_(scrivi) {
     Logger.log(esito);
     return esito;
   } finally { lock.releaseLock(); }
+}
+
+/** I proclamatori: le persone attive tranne chi è solo iscritto alla scuola di ministero (Servizio «S»). Contano nei numeri della
+ *  congregazione, nei gruppi di servizio e nelle comitive; gli iscritti «S» compaiono solo nelle parti dei Programmi adunanze. */
+function proclamatori_() { return persone_().filter((p) => p.servizio !== 'S'); }
+
+/** «Abilita per questa parte» dallo «scrivi e scegli»: spunta l'abilitazione in anagrafica con le stesse regole e gli stessi permessi
+ *  della pagina Anagrafica (salva). Restituisce le abilitazioni aggiornate della persona. */
+function pa_abilita(k, id, abil) {
+  const col = colonneAbil_().find((x) => x.chiave === String(abil || ''));
+  if (!col) throw new Error('Questa parte non ha una colonna di abilitazione in anagrafica.');
+  const esito = salva(k, [{ c: col.c, id: String(id), v: true }]);
+  if (esito && esito.errori && esito.errori.length) throw new Error(esito.errori.join(' '));
+  dimentica_(FOGLIO);
+  const p = persone_().find((x) => x.id === String(id));
+  return p ? abilPersona_(p) : [];
 }

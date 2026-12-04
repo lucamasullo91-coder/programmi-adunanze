@@ -652,6 +652,11 @@ function App() {
           <FinestraScegli
             m={mod}
             persone={stato.persone}
+            abilita={(p) =>
+              chiama<string[]>("abilita", p.id, mod.abil).then((ab) =>
+                setStato((s) => (s && s.persone ? { ...s, persone: s.persone.map((x) => (x.id === p.id ? { ...x, ab } : x)) } : s)),
+              )
+            }
             chiudi={() => setMod(null)}
             salva={(p) => {
               // on the page the name, on the sheet the code (the server translates it back for everyone)
@@ -919,11 +924,13 @@ function abilitazioneDi(base: Record<string, Foglio>, cartaId: string, rigaId: s
 function FinestraScegli({
   m,
   persone,
+  abilita,
   chiudi,
   salva,
 }: {
   m: Extract<Modifica, { k: "nome" }>;
   persone: Persona[];
+  abilita: (p: Persona) => Promise<unknown>;
   chiudi: () => void;
   salva: (p: Persona | null) => void;
 }) {
@@ -932,6 +939,8 @@ function FinestraScegli({
   const [scelto, setScelto] = useState<Persona | null>(attuale);
   const [altri, setAltri] = useState(false);
   const [sel, setSel] = useState(-1);
+  const [occupato, setOccupato] = useState(false);
+  const [errore, setErrore] = useState("");
   const lista = useRef<HTMLDivElement>(null);
   const t = chiaveTesto(q);
   const trova = (p: Persona) =>
@@ -960,14 +969,15 @@ function FinestraScegli({
       </button>
     );
   };
-  const nonAbile = scelto && !scelto.ab.includes(m.abil!);
+  const sceltoOra = scelto ? (persone.find((p) => p.id === scelto.id) ?? scelto) : null; // after «Abilita» the list is updated
+  const nonAbile = sceltoOra && !sceltoOra.ab.includes(m.abil!);
   return (
     <div className="pa-fin" onClick={(e) => e.target === e.currentTarget && chiudi()}>
       <form
         className="pa-box"
         onSubmit={(e) => {
           e.preventDefault();
-          if (scelto) salva(scelto);
+          if (sceltoOra) salva(sceltoOra);
         }}
       >
         <small>{m.parte}</small>
@@ -1016,10 +1026,25 @@ function FinestraScegli({
           )}
         </div>
         {nonAbile && (
-          <p className="pa-avviso">
-            <b>{scelto!.nome} non è abilitato a questa parte.</b> Puoi salvare lo stesso: Luca riceverà una segnalazione per controllare
-            l'abilitazione.
-          </p>
+          <div className="pa-avviso">
+            <b>{sceltoOra!.nome} non è abilitato a questa parte.</b> Se può svolgerla, abilitalo: la prossima volta sarà in cima.
+            Puoi anche salvare senza abilitarlo, e Luca riceverà una segnalazione.
+            <button
+              type="button"
+              className="pa-btn"
+              disabled={occupato}
+              onClick={() => {
+                setOccupato(true);
+                setErrore("");
+                abilita(sceltoOra!)
+                  .catch((e) => setErrore((e as Error).message))
+                  .finally(() => setOccupato(false));
+              }}
+            >
+              {occupato ? "Salvo…" : "Abilita " + sceltoOra!.nome + " per questa parte"}
+            </button>
+            {errore && <span className="pa-err">{errore}</span>}
+          </div>
         )}
         <div className="pa-azioni">
           {m.valore && (
