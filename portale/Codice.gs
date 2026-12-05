@@ -293,6 +293,7 @@ function salva(k, modifiche) {
     const nc = sh.getLastColumn();
     const toccate = {};
     const registro = [], errori = [];
+    const colCond = colonnaCondTG_(colTutte), condPrima = colCond ? condTG_().inc : '';
     (modifiche || []).forEach((m) => { try {
       const x = perC[Number(m.c)];
       if (!x) throw new Error('Colonna sconosciuta.');
@@ -332,6 +333,13 @@ function salva(k, modifiche) {
     // Sigla, spunte non più ammesse e colori servono solo se cambiano sesso, nomina, servizio o ruolo
     Object.keys(toccate).forEach((riga) => { if (toccate[riga].base) sistemaRiga_(sh, Number(riga), colTutte, registro, io, toccate[riga].nomina); });
     if (registro.length) { const reg = scheda_('Registro'); reg.getRange(reg.getLastRow() + 1, 1, registro.length, 5).setValues(registro); }
+    // Cambiato il conduttore della Torre di Guardia: le settimane passate tengono chi conduceva (storico attendibile)
+    if (condPrima && (modifiche || []).some((m) => Number(m.c) === colCond.c)) {
+      const n = sh.getLastRow() - RIGA_DATI + 1;
+      const ids = sh.getRange(RIGA_DATI, C.id, n, 1).getValues(), ruoli = sh.getRange(RIGA_DATI, colCond.c, n, 1).getValues();
+      let ora = ''; ruoli.forEach((r, i) => { if (!ora && String(r[0]) === 'Incaricato') ora = String(ids[i][0]); });
+      if (ora !== condPrima) try { fissaConduttore_(condPrima, io); } catch (e) { errori.push('Storico del conduttore non aggiornato: ' + e.message); }
+    }
     const col = colonnePer_(io, colTutte);
     const righe = {};
     (modifiche || []).forEach((m) => { const r = rigaDi_(sh, m.id); if (r) righe[r] = true; });
@@ -1299,6 +1307,8 @@ function partiProgrammi_(mese) {
     const sh = SpreadsheetApp.openById(id).getSheetByName('Programma');
     if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach((r) => { if (r[0]) val[String(r[0])] = String(r[1] || ''); });
   } catch (e) { return { parti: [], ignote: [], errore: 'Non riesco ad aprire il Foglio «Programmi adunanze» (' + e.message + ').' }; }
+  const pred = predefinitiConduttore_(val);
+  Object.keys(pred).forEach((x) => { if (!val[x]) val[x] = pred[x]; });
   const idx = indiceNomi_();
   const parti = [], ignote = [];
   partiEsclusive_(mese).forEach((x) => {
@@ -1768,8 +1778,9 @@ function pa_stato(k) {
   const p = persone_().find((x) => x.id === io.id) || {};
   const conReparti = !!(io.tutto || p.nominato);
   return { email: io.nome, ruolo: ruolo, impostazioni: coppie_(ss.getSheetByName('Impostazioni')), valori: valori, podio: podioPerProgramma_(valori), persone: personeProgrammi_(ruolo),
-    conReparti: conReparti, reparti: conReparti ? repartiPerProgramma_(false) : {}, senzaWA: true, bloccati: bloccatiDiscorsi_(), cal: (io.tutto && migraDateProgramma_(valori), calendarioProgramma_()) };
+    conReparti: conReparti, reparti: conReparti ? repartiPerProgramma_(false) : {}, senzaWA: true, bloccati: bloccatiDiscorsi_(), suggerimenti: suggerimentiSicuri_(ss), cal: (io.tutto && migraDateProgramma_(valori), calendarioProgramma_()) };
 }
+function suggerimentiSicuri_(ss) { try { return suggerimentiProgrammi_(coppie_(ss.getSheetByName('Programma'))); } catch (e) { return {}; } }
 function pa_salva(k, chiave, valore, info) {
   const io = richiedi_(k);
   const ruolo = ruoloProgrammi_(io);
@@ -1784,13 +1795,23 @@ function pa_salva(k, chiave, valore, info) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = foglioProgrammi_().getSheetByName('Programma');
-    const trovata = sh.getRange('A:A').createTextFinder(chiave).matchEntireCell(true).findNext();
-    if (!valore) { if (trovata) sh.deleteRow(trovata.getRow()); }
-    else if (trovata) sh.getRange(trovata.getRow(), 2, 1, 3).setValues([[valore, io.nome, new Date()]]);
-    else sh.appendRow([chiave, valore, io.nome, new Date()]);
+    // Conduttore della Torre di Guardia cambiato dopo l'adunanza: resta anche chi era in programma (previsto ed effettivo)
+    const lun = settimanaConduttore_(chiave);
+    if (lun && (dateFine_()[lun] || '9999') < oggi_()) {
+      const val = coppie_(sh), previsto = val[chiave] || predefinitiConduttore_(val)[chiave] || '', gia = val[chiave + '~prima'];
+      if (valore && gia && gia === valore) scriviProgramma_(sh, chiave + '~prima', '', io);
+      else if (valore && !gia && previsto && previsto !== valore) scriviProgramma_(sh, chiave + '~prima', previsto, io);
+    }
+    scriviProgramma_(sh, chiave, valore, io);
   } finally { lock.releaseLock(); }
   if (!/^diag/.test(chiave)) registroUnaVolta_(io, 'programmi', 'programma ' + (fine ? 'del fine settimana' : 'infrasettimanale') + ' modificato');
   return true;
+}
+function scriviProgramma_(sh, chiave, valore, io) {
+  const trovata = sh.getRange('A:A').createTextFinder(chiave).matchEntireCell(true).findNext();
+  if (!valore) { if (trovata) sh.deleteRow(trovata.getRow()); }
+  else if (trovata) sh.getRange(trovata.getRow(), 2, 1, 3).setValues([[valore, io.nome, new Date()]]);
+  else sh.appendRow([chiave, valore, io.nome, new Date()]);
 }
 function cartellaProgrammi_(chiave, nome) {
   const ss = foglioProgrammi_(), imp = ss.getSheetByName('Impostazioni');
@@ -3357,12 +3378,15 @@ function promemoriaDiscorsi_(p, oggi, adesso) {
 /** Le righe del discorso pubblico di ogni adunanza del fine settimana di un mese, dalla guida su GitHub (cache 6 ore):
  * «2026-12-07-fs» → { tema, oratore, cong, cantico } = id delle righe. */
 function righeDiscorso_(mese) {
-  const c = CacheService.getScriptCache(), key = 'dsrighe:' + mese, t = c.get(key);
-  if (t) return JSON.parse(t);
+  if ((MEMO_.righeDs = MEMO_.righeDs || {})[mese]) return MEMO_.righeDs[mese];
+  const c = CacheService.getScriptCache(), key = 'dsrighe2:' + mese, t = c.get(key);
+  if (t) return MEMO_.righeDs[mese] = JSON.parse(t);
   const out = {};
   try {
     const r = UrlFetchApp.fetch(REPO + 'dati/' + mese + '.json', { muteHttpExceptions: true });
-    if (r.getResponseCode() === 200) (JSON.parse(r.getContentText()).settimane || []).forEach((w) => (w.carte || []).forEach((ca) => {
+    // GitHub non risponde: niente in memoria, si riprova alla prossima apertura (prima restava vuoto per 6 ore)
+    if (r.getResponseCode() !== 200) return out;
+    (JSON.parse(r.getContentText()).settimane || []).forEach((w) => (w.carte || []).forEach((ca) => {
       if (ca.tipo !== 'FINE') return;
       const x = {};
       (ca.sezioni || []).forEach((z) => (z.righe || []).forEach((rr) => {
@@ -3373,12 +3397,16 @@ function righeDiscorso_(mese) {
           if (rr.tipo === 'voce' && /oratore/i.test(rr.titolo) && campi.indexOf('chi') >= 0) x.oratore = rr.id;
           if (rr.tipo === 'voce' && /congregazione/i.test(rr.titolo) && campi.indexOf('chi') >= 0) x.cong = rr.id;
         }
+        if (/torre/i.test(z.titolo || '') && rr.tipo === 'voce' && campi.indexOf('chi') >= 0) {
+          if (/conduttore/i.test(rr.titolo)) x.cond = rr.id;
+          if (/lettore/i.test(rr.titolo)) x.lett = rr.id;
+        }
       }));
       out[ca.id] = x;
     }));
   } catch (e) { return out; }
   try { c.put(key, JSON.stringify(out), 21600); } catch (e) {}
-  return out;
+  return MEMO_.righeDs[mese] = out;
 }
 /** I valori del programma del fine settimana che vengono dai discorsi: chiave del programma → valore. */
 function valoriDiscorsi_() {
@@ -3400,7 +3428,113 @@ function valoriDiscorsi_() {
   return MEMO_.valDis = out;
 }
 /** Il Foglio «Programmi adunanze» con sopra i dati dei discorsi: quello che leggono programma, bacheca e immagini WhatsApp. */
-function valoriProgramma_(ss) { return Object.assign(nomiDaCodici_(coppie_(ss.getSheetByName('Programma'))), valoriDiscorsi_()); }
+function valoriProgramma_(ss) {
+  const grezzi = coppie_(ss.getSheetByName('Programma'));
+  return Object.assign(nomiDaCodici_(Object.assign({}, predefinitiConduttore_(grezzi), grezzi)), valoriDiscorsi_());
+}
+
+/* ---- Conduttore della Torre di Guardia preimpostato ----
+ * Una sola fonte: l'incaricato del compito «Conduttore della Torre di Guardia» in «Ruoli e gruppi».
+ * Ogni fine settimana senza un nome salvato lo mostra da solo (programma, turnazione, bacheca, WhatsApp): non si copia.
+ * Chi compila può sempre cambiarlo per una settimana; corretto dopo l'adunanza, il portale tiene anche chi era in programma
+ * («~prima»). Quando cambia l'incaricato, le settimane già passate ricevono il nome di prima: lo storico non cambia. */
+function colonnaCondTG_(col) { return (col || strutturaMemo_()).find((x) => x.ruolo && x.tipoRuolo === 'anziani' && /torre di guardia/i.test(x.titolo)) || null; }
+function condTG_() {
+  if (MEMO_.condTG) return MEMO_.condTG;
+  const out = { inc: '', ass: [] };
+  try {
+    const x = colonnaCondTG_();
+    if (x) persone_().forEach((p) => {
+      const v = String(p.riga[x.c - 1] || '');
+      if (v === 'Incaricato' && !out.inc) out.inc = p.id;
+      if (v === 'Assistente') out.ass.push(p.id);
+    });
+  } catch (e) {}
+  return MEMO_.condTG = out;
+}
+/** I mesi della guida pubblicati su GitHub (dati/indice.json). */
+function mesiGuida_() {
+  if (MEMO_.mesiGuida) return MEMO_.mesiGuida;
+  const c = CacheService.getScriptCache(), t = c.get('mesiGuida');
+  if (t) return MEMO_.mesiGuida = JSON.parse(t);
+  const out = [];
+  try {
+    const r = UrlFetchApp.fetch(REPO + 'dati/indice.json', { muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) (JSON.parse(r.getContentText()).bimestri || []).forEach((b) => (b.mesi || []).forEach((m) => out.push(m)));
+  } catch (e) {}
+  if (out.length) try { c.put('mesiGuida', JSON.stringify(out), 21600); } catch (e) {}
+  return MEMO_.mesiGuida = out;
+}
+/** Il giorno dell'adunanza del fine settimana per ogni lunedì, dal Calendario; manca nelle settimane senza adunanza. */
+function dateFine_() {
+  if (MEMO_.dateFine) return MEMO_.dateFine;
+  const cal = leggiImpostazione_('calendario', CALENDARIO_BASE_), out = {};
+  mesiGuida_().forEach((m) => {
+    try { settimane_(cal, m).forEach((w) => { const a = w.adunanze.find((x) => x.tipo === 'fs'); if (a) out[w.lunedi] = a.data; }); } catch (e) {}
+  });
+  return MEMO_.dateFine = out;
+}
+/** Un evento (assemblea, congresso…) scritto dai Programmi adunanze sostituisce l'adunanza; l'adunanza speciale no. */
+function fineSostituita_(val, lun) {
+  const v = val[lun + '-fs:evento'];
+  if (!v) return false;
+  try { const x = JSON.parse(v); return !(x && x.tipo === 'Adunanza speciale'); } catch (e) { return false; }
+}
+/** { «<riga>:chi»: codice } nelle settimane con adunanza e senza un nome salvato. val = valori del Foglio (codici). */
+function conduttoriVuoti_(val, id) {
+  const out = {}, df = dateFine_();
+  if (!id) return out;
+  mesiGuida_().forEach((m) => {
+    const R = righeDiscorso_(m);
+    Object.keys(R).forEach((carta) => {
+      const r = R[carta].cond, lun = carta.slice(0, 10);
+      if (!r || !df[lun] || val[r + ':chi'] || fineSostituita_(val, lun)) return;
+      out[r + ':chi'] = id;
+    });
+  });
+  return out;
+}
+function predefinitiConduttore_(val) { return MEMO_.predCond || (MEMO_.predCond = conduttoriVuoti_(val, condTG_().inc)); }
+/** La riga del conduttore della Torre di Guardia: il lunedì della settimana, oppure ''. */
+function settimanaConduttore_(chiave) {
+  const m = /^((\d{4}-\d{2})-\d{2})-fs-r\d+:chi$/.exec(chiave);
+  if (!m) return '';
+  const R = righeDiscorso_(m[2])[m[1] + '-fs'];
+  return R && R.cond + ':chi' === chiave ? m[1] : '';
+}
+/** È cambiato l'incaricato: le settimane già passate senza nome ricevono chi conduceva fino a oggi. */
+function fissaConduttore_(id, io) {
+  const sh = foglioProgrammi_().getSheetByName('Programma');
+  const val = coppie_(sh), df = dateFine_(), oggi = oggi_(), quando = new Date();
+  const righe = Object.keys(conduttoriVuoti_(val, id)).filter((k) => df[k.slice(0, 10)] < oggi).map((k) => [k, id, io.nome + ' (conduttore fissato)', quando]);
+  if (!righe.length) return 0;
+  sh.getRange(sh.getLastRow() + 1, 1, righe.length, 4).setValues(righe);
+  const reg = scheda_('Registro');
+  reg.appendRow([quando, io.id, io.nome, 'storico', 'Conduttore della Torre di Guardia fissato in ' + righe.length + ' settimane passate: ' + (nomeIntero_(id) || id)]);
+  return righe.length;
+}
+/** Suggerimenti nella finestra «scrivi e scegli»: { abilitazione: [{ id, nota }] } in ordine.
+ * Conduttore: l'incaricato, poi gli assistenti. Lettore: per equità prima chi non legge da più tempo (o mai). */
+function suggerimentiProgrammi_(val) {
+  const out = {}, cond = condTG_();
+  const c = (cond.inc ? [{ id: cond.inc, nota: 'designato' }] : []).concat(cond.ass.map((id) => ({ id: id, nota: 'assistente' })));
+  if (c.length) out['fs:tdg-conduttore'] = c;
+  const date = {}, df = dateFine_(), oggi = oggi_();
+  const giorno = (d) => { const x = d_(d); return x.getUTCDate() + ' ' + MESI_[x.getUTCMonth()].toLowerCase(); };
+  mesiGuida_().forEach((m) => {
+    const R = righeDiscorso_(m);
+    Object.keys(R).forEach((carta) => {
+      const r = R[carta].lett, v = r ? val[r + ':chi'] : '';
+      if (v && idPersonaValido_(v)) (date[v] = date[v] || []).push(df[carta.slice(0, 10)] || carta.slice(0, 10));
+    });
+  });
+  out['fs:tdg-lettore'] = persone_().filter((p) => abilPersona_(p).indexOf('fs:tdg-lettore') >= 0).map((p) => {
+    const ds = (date[p.id] || []).sort(), pass = ds.filter((d) => d < oggi), fut = ds.filter((d) => d >= oggi);
+    return { id: p.id, k: (fut.length ? '2' : '1') + (pass.length ? pass[pass.length - 1] : '0000'), cn: nomeCN_(p),
+      nota: fut.length ? 'già in programma il ' + giorno(fut[0]) : pass.length ? 'ultima volta il ' + giorno(pass[pass.length - 1]) : 'mai' };
+  }).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.cn.localeCompare(b.cn, 'it'))).map((x) => ({ id: x.id, nota: x.nota }));
+  return out;
+}
 
 /** I nostri oratori fuori nel mese, come «parte» che esclude dalla turnazione reparti (uscieri, audio/video)
  * quando il discorso è lo stesso giorno della nostra adunanza del fine settimana e gli orari si sovrappongono (meno di 2 ore e mezza). */
