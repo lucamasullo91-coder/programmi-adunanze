@@ -71,6 +71,14 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 - **Servizio «S»** = iscritto alla scuola di ministero, non ancora proclamatore: entra nelle parti dei Programmi adunanze
   (regole «tutti» e «fratelli»), non in «fratelli battezzati», reparti, OEM (`proclamatori`), comitive, gruppi di servizio e numeri
   della congregazione (`proclamatori_()`); nessuna sigla.
+- **Conduttore della Torre di Guardia preimpostato:** è l'incaricato del compito «Conduttore della Torre di Guardia» in «Ruoli e gruppi»
+  (una sola fonte). `valoriProgramma_()` e `partiProgrammi_` lo mettono in ogni fine settimana con adunanza e senza nome salvato
+  (`predefinitiConduttore_`), quindi vale anche per turnazione, bacheca e WhatsApp. Chi compila lo cambia per una settimana; un cambio
+  fatto dopo l'adunanza salva anche `~prima` (previsto ed effettivo). Quando cambia l'incaricato, `salva()` scrive il vecchio nome nelle
+  settimane già passate senza nome (`fissaConduttore_`): niente attivatori a orario.
+- **Suggerimenti in «scrivi e scegli»** (`suggerimentiProgrammi_`, in `pa_stato.suggerimenti`): conduttore → incaricato e assistenti in cima;
+  lettore della Torre di Guardia → per equità prima chi non legge da più tempo (o mai), con «ultima volta il…» / «già in programma il…».
+  Il lettore resta scelto a mano.
 - Conversione dei programmi già compilati: `provaConversioneNomi()` (solo resoconto) e `convertiNomiInCodici()` (backup della scheda + conversione), dall'editor.
 
 ### Ruoli e gruppi · Chi vede cosa

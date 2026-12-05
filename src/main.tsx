@@ -62,6 +62,9 @@ type Stato = {
   wa?: StatoWA;
   /** Portal: the people to choose from ("scrivi e scegli"), with the qualifications for the parts. Without it: free text, as before. */
   persone?: Persona[] | null;
+  /** Portal: people to put first in the picker, in order, with a short note (the designated conductor and his assistants;
+   * for the reader, who has not read for the longest time). Keyed by qualification ("fs:tdg-lettore"). */
+  suggerimenti?: Record<string, { id: string; nota: string }[]>;
 };
 /** One person of the registry: code (what the sheet keeps), name as on the programs, "Cognome Nome", other spellings, qualifications. */
 type Persona = { id: string; nome: string; cn: string; al?: string; ab: string[] };
@@ -652,6 +655,7 @@ function App() {
           <FinestraScegli
             m={mod}
             persone={stato.persone}
+            sug={stato.suggerimenti?.[mod.abil] ?? []}
             abilita={(p) =>
               chiama<string[]>("abilita", p.id, mod.abil).then((ab) =>
                 setStato((s) => (s && s.persone ? { ...s, persone: s.persone.map((x) => (x.id === p.id ? { ...x, ab } : x)) } : s)),
@@ -924,12 +928,14 @@ function abilitazioneDi(base: Record<string, Foglio>, cartaId: string, rigaId: s
 function FinestraScegli({
   m,
   persone,
+  sug,
   abilita,
   chiudi,
   salva,
 }: {
   m: Extract<Modifica, { k: "nome" }>;
   persone: Persona[];
+  sug: { id: string; nota: string }[];
   abilita: (p: Persona) => Promise<unknown>;
   chiudi: () => void;
   salva: (p: Persona | null) => void;
@@ -945,8 +951,11 @@ function FinestraScegli({
   const t = chiaveTesto(q);
   const trova = (p: Persona) =>
     !t || [p.cn, p.nome, ...(p.al ?? "").split(/[,;]/)].some((x) => chiaveTesto(x).includes(t));
-  const ab = persone.filter((p) => p.ab.includes(m.abil!) && trova(p));
-  const no = persone.filter((p) => !p.ab.includes(m.abil!) && trova(p));
+  // suggestions first, in their order (designated conductor, assistants; the reader by fairness), then the others
+  const nota = new Map(sug.map((x, i) => [x.id, { i, nota: x.nota }]));
+  const ordina = (a: Persona, b: Persona) => (nota.get(a.id)?.i ?? 1e6) - (nota.get(b.id)?.i ?? 1e6);
+  const ab = persone.filter((p) => p.ab.includes(m.abil!) && trova(p)).sort(ordina);
+  const no = persone.filter((p) => !p.ab.includes(m.abil!) && trova(p)).sort(ordina);
   const visibili = altri ? [...ab, ...no] : ab;
   const scegli = (p: Persona) => {
     setScelto(p);
@@ -965,7 +974,7 @@ function FinestraScegli({
         onClick={() => scegli(p)}
       >
         <span>{p.cn}</span>
-        {!abile && <i>non abilitato</i>}
+        {(nota.get(p.id) || !abile) && <i>{[nota.get(p.id)?.nota, abile ? "" : "non abilitato"].filter(Boolean).join(" · ")}</i>}
       </button>
     );
   };
