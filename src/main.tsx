@@ -65,6 +65,9 @@ type Stato = {
   /** Portal: people to put first in the picker, in order, with a short note (the designated conductor and his assistants;
    * for the reader, who has not read for the longest time). Keyed by qualification ("fs:tdg-lettore"). */
   suggerimenti?: Record<string, { id: string; nota: string }[]>;
+  /** Portal: for every meeting from today ("2027-01-04-INFRA") who will not be there («no»: survey, absences of the rotation —
+   * they cannot be chosen) and who has not yet answered that month's survey («nr»). Only this, not the answers. */
+  disponibilita?: Record<string, { no: string[]; nr: string[] }>;
 };
 /** One person of the registry: code (what the sheet keeps), name as on the programs, "Cognome Nome", other spellings, qualifications. */
 type Persona = { id: string; nome: string; cn: string; al?: string; ab: string[] };
@@ -116,6 +119,17 @@ const tipoCarta = (id: string): "INFRA" | "FINE" => (/-inf$/.test(id) ? "INFRA" 
 const puo = (ruolo: Ruolo, cartaId: string) =>
   ruolo !== "legge" && (ruolo === "tutto" || (ruolo === "inf") === (tipoCarta(cartaId) === "INFRA"));
 const cartaDi = (id: string) => id.replace(/-r\d+$/, "");
+/** The meeting of a field ("2027-01-04-inf-r3:chi" → "2027-01-04-INFRA"), the same key as the survey and the rotation. */
+const adunanzaDi = (chiave: string) => {
+  const m = /^(\d{4}-\d{2}-\d{2})-(inf|fs)/.exec(chiave);
+  return m ? m[1] + (m[2] === "inf" ? "-INFRA" : "-FINE") : "";
+};
+const CAMPO_NOME = /:chi2?$/;
+/** "MER 6 GEN" from "2027-01-06". */
+const dataBreve = (iso: string) => {
+  const x = new Date(iso + "T00:00:00Z");
+  return `${GIORNI_IT[x.getUTCDay()]!.slice(0, 3)} ${x.getUTCDate()} ${MESI_IT[x.getUTCMonth()]!.slice(0, 3)}`.toUpperCase();
+};
 
 /** Day and time of a meeting, from a given week on: key "regola-inf:2027-01-04" / "regola-fs:…" = {"g":3,"ora":"19:30"}
  *  (g = day of the week, 0 Sunday … 6 Saturday). The latest rule starting on or before the week wins. */
@@ -408,6 +422,36 @@ function App() {
     }
   }, []);
 
+  /** The label and the part of a field, as in the window to choose a name. */
+  const descrivi = (chiave: string) => {
+    const [id, k] = chiave.split(":") as [string, string];
+    const carta = fogli.flatMap((f) => f.settimane.flatMap((s) => s.carte)).find((c) => c.id === cartaDi(id));
+    const r = carta?.sezioni.flatMap((z) => z.righe).find((x) => x.id === id) as Riga | undefined;
+    if (!carta || !r) return null;
+    const etichetta =
+      k === "chi2"
+        ? r.ruolo2 === "Ass." ? "Assistente" : r.ruolo2 === "Lett." ? "Lettore" : (r.ruolo2 ?? "Nome")
+        : k === "titolo"
+          ? r.tipo === "cantico" ? "Numero del cantico" : "Tema del discorso"
+          : r.ruolo === "Stud." ? "Studente" : r.ruolo === "Cond." ? "Conduttore" : r.tipo === "voce" ? r.titolo : (r.ruolo ?? "Nome");
+    const parte =
+      r.tipo === "voce" ? carta.titolo : r.tipo === "cantico" ? `Cantico ${r.titolo || ""}`.trim() : r.titolo || carta.titolo;
+    // short, for notes and warnings: «Presidente», «Lettura biblica (Studente)»
+    const corta = parte.length > 42 ? parte.slice(0, 40).trimEnd() + "…" : parte;
+    const breve =
+      r.tipo === "voce" || (k === "chi" && r.ruolo && !r.ruolo.endsWith("."))
+        ? etichetta
+        : `${corta}${k === "chi2" || r.ruolo ? ` (${etichetta})` : ""}`;
+    return { etichetta, parte, breve };
+  };
+  const apriNome = (chiave: string) => {
+    if (!stato) return;
+    const d = descrivi(chiave);
+    if (!d) return;
+    const [id, k] = chiave.split(":") as [string, string];
+    setMod({ k: "nome", chiave, etichetta: d.etichetta, parte: d.parte, valore: stato.valori[chiave] ?? "", abil: abilitazioneDi(base, cartaDi(id), id, k) });
+  };
+
   const tocca = (e: React.MouseEvent) => {
     if (!stato) return;
     const el = (e.target as HTMLElement).closest("[data-campo]");
@@ -437,15 +481,9 @@ function App() {
       setMod({ k: "carta", carta, data: carta.titolo, ora: carta.ora ?? fogli[0]?.inizio ?? "", evento: ev ? JSON.parse(ev) : null, base: base0, ritocchi });
       return;
     }
-    const r = carta.sezioni.flatMap((z) => z.righe).find((x) => x.id === id) as Riga;
-    const etichetta =
-      k === "chi2"
-        ? r.ruolo2 === "Ass." ? "Assistente" : r.ruolo2 === "Lett." ? "Lettore" : (r.ruolo2 ?? "Nome")
-        : k === "titolo"
-          ? r.tipo === "cantico" ? "Numero del cantico" : "Tema del discorso"
-          : r.ruolo === "Stud." ? "Studente" : r.ruolo === "Cond." ? "Conduttore" : r.tipo === "voce" ? r.titolo : (r.ruolo ?? "Nome");
-    const parte =
-      r.tipo === "voce" ? carta.titolo : r.tipo === "cantico" ? `Cantico ${r.titolo || ""}`.trim() : r.titolo || carta.titolo;
+    const d = descrivi(chiave);
+    if (!d) return;
+    const { etichetta, parte } = d;
     setMod({ k: "nome", chiave, etichetta, parte, valore: stato.valori[chiave] ?? "", abil: abilitazioneDi(base, cartaId, id, k) });
   };
 
@@ -591,6 +629,27 @@ function App() {
         <Pagine2 fogli={fogli} vista={vista} ruolo="legge" tocca={() => undefined} rif={pagine} stampa={false} />
       </div>
     );
+  // Names already in the program of people who then said they will not be there (survey or rotation): to be replaced.
+  const daSostituire = Object.entries(stato.valori)
+    .filter(([k, v]) => v && CAMPO_NOME.test(k) && puo(stato.ruolo, cartaDi(k.split(":")[0]!)))
+    .flatMap(([k, v]) => {
+      const ad = adunanzaDi(k), p = stato.persone?.find((x) => x.nome === v);
+      if (!p || !stato.disponibilita?.[ad]?.no.includes(p.id)) return [];
+      const d = descrivi(k);
+      return d ? [{ chiave: k, ord: k, data: dataBreve(stato.cal?.[cartaDi(k.split(":")[0]!)]?.data ?? k.slice(0, 10)), parte: d.breve, nome: v }] : [];
+    })
+    .sort((a, b) => (a.ord < b.ord ? -1 : 1));
+  /** Who already has another part in the same meeting (same card), with that part: a grey note in the picker. */
+  function giaInProgramma(chiave: string) {
+    const out = new Map<string, string>();
+    const pref = cartaDi(chiave.split(":")[0]!) + "-r";
+    for (const [k, v] of Object.entries(stato!.valori)) {
+      if (k === chiave || !v || !k.startsWith(pref) || !CAMPO_NOME.test(k)) continue;
+      const p = stato!.persone?.find((x) => x.nome === v), d = descrivi(k);
+      if (p && d) out.set(p.id, [out.get(p.id), d.breve].filter(Boolean).join(", "));
+    }
+    return out;
+  }
   const nomeRuolo = { inf: "adunanza infrasettimanale", fs: "adunanza del fine settimana", tutto: "tutte le adunanze", legge: "" }[stato.ruolo];
   const viste = VISTE.concat(stato.conReparti ? [["rep", "Adunanze e reparti"]] : []);
   return (
@@ -635,6 +694,16 @@ function App() {
           Tocca uno spazio tratteggiato per scrivere un nome. Tocca la data di un’adunanza per cambiare giorno e orario (anche per le settimane seguenti) o per mettere
           al suo posto un’assemblea o un congresso. Si salva da solo.
         </p>}
+        {daSostituire.length > 0 && (
+          <div className="pa-avviso rosso">
+            <b>Da sostituire: {daSostituire.length === 1 ? "ha detto" : "hanno detto"} che non ci {daSostituire.length === 1 ? "sarà" : "saranno"}</b>
+            {daSostituire.map((x) => (
+              <button type="button" key={x.chiave} className="pa-link" onClick={() => apriNome(x.chiave)}>
+                {x.data} · {x.parte} · {x.nome}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
       {wa ? (
         <PannelloWhatsApp
@@ -656,6 +725,8 @@ function App() {
             m={mod}
             persone={stato.persone}
             sug={stato.suggerimenti?.[mod.abil] ?? []}
+            disp={stato.disponibilita?.[adunanzaDi(mod.chiave)] ?? null}
+            gia={giaInProgramma(mod.chiave)}
             abilita={(p) =>
               chiama<string[]>("abilita", p.id, mod.abil).then((ab) =>
                 setStato((s) => (s && s.persone ? { ...s, persone: s.persone.map((x) => (x.id === p.id ? { ...x, ab } : x)) } : s)),
@@ -929,6 +1000,8 @@ function FinestraScegli({
   m,
   persone,
   sug,
+  disp,
+  gia,
   abilita,
   chiudi,
   salva,
@@ -936,13 +1009,20 @@ function FinestraScegli({
   m: Extract<Modifica, { k: "nome" }>;
   persone: Persona[];
   sug: { id: string; nota: string }[];
+  /** This meeting: who will not be there (cannot be chosen) and who has not answered the survey. */
+  disp: { no: string[]; nr: string[] } | null;
+  /** Who already has another part in this meeting, with the part. */
+  gia: Map<string, string>;
   abilita: (p: Persona) => Promise<unknown>;
   chiudi: () => void;
   salva: (p: Persona | null) => void;
 }) {
+  const assente = (p: Persona) => !!disp?.no.includes(p.id);
   const attuale = persone.find((p) => p.nome === m.valore) ?? null;
-  const [q, setQ] = useState(attuale ? attuale.cn : "");
-  const [scelto, setScelto] = useState<Persona | null>(attuale);
+  // already in the program but said they will not be there: start from an empty search, to choose someone else
+  const attualeAssente = !!attuale && assente(attuale);
+  const [q, setQ] = useState(attuale && !attualeAssente ? attuale.cn : "");
+  const [scelto, setScelto] = useState<Persona | null>(attualeAssente ? null : attuale);
   const [altri, setAltri] = useState(false);
   const [sel, setSel] = useState(-1);
   const [occupato, setOccupato] = useState(false);
@@ -954,16 +1034,34 @@ function FinestraScegli({
   // suggestions first, in their order (designated conductor, assistants; the reader by fairness), then the others
   const nota = new Map(sug.map((x, i) => [x.id, { i, nota: x.nota }]));
   const ordina = (a: Persona, b: Persona) => (nota.get(a.id)?.i ?? 1e6) - (nota.get(b.id)?.i ?? 1e6);
-  const ab = persone.filter((p) => p.ab.includes(m.abil!) && trova(p)).sort(ordina);
+  const abTutti = persone.filter((p) => p.ab.includes(m.abil!) && trova(p)).sort(ordina);
+  const ab = abTutti.filter((p) => !assente(p));
+  const abAssenti = abTutti.filter(assente);
   const no = persone.filter((p) => !p.ab.includes(m.abil!) && trova(p)).sort(ordina);
-  const visibili = altri ? [...ab, ...no] : ab;
+  // the keyboard moves only on the people who can be chosen
+  const visibili = (altri ? [...ab, ...no] : ab).filter((p) => !assente(p));
+  const conSondaggio = !!disp && (disp.no.length > 0 || disp.nr.length > 0);
   const scegli = (p: Persona) => {
+    if (assente(p)) return;
     setScelto(p);
     setQ(p.cn);
     setSel(-1);
   };
   const riga = (p: Persona, abile: boolean) => {
     const i = visibili.indexOf(p);
+    if (assente(p))
+      return (
+        <button type="button" key={p.id} role="option" aria-disabled="true" disabled className="pa-op assente">
+          <span>{p.cn}</span>
+          <i>non ci sarà</i>
+        </button>
+      );
+    const note = [
+      nota.get(p.id)?.nota,
+      gia.has(p.id) ? "già in programma: " + gia.get(p.id) : "",
+      disp?.nr.includes(p.id) ? "non ha risposto al sondaggio" : "",
+      abile ? "" : "non abilitato",
+    ].filter(Boolean);
     return (
       <button
         type="button"
@@ -974,19 +1072,20 @@ function FinestraScegli({
         onClick={() => scegli(p)}
       >
         <span>{p.cn}</span>
-        {(nota.get(p.id) || !abile) && <i>{[nota.get(p.id)?.nota, abile ? "" : "non abilitato"].filter(Boolean).join(" · ")}</i>}
+        {note.length > 0 && <i>{note.join(" · ")}</i>}
       </button>
     );
   };
   const sceltoOra = scelto ? (persone.find((p) => p.id === scelto.id) ?? scelto) : null; // after «Abilita» the list is updated
-  const nonAbile = sceltoOra && !sceltoOra.ab.includes(m.abil!);
+  const sceltoAssente = !!sceltoOra && assente(sceltoOra);
+  const nonAbile = sceltoOra && !sceltoAssente && !sceltoOra.ab.includes(m.abil!);
   return (
     <div className="pa-fin" onClick={(e) => e.target === e.currentTarget && chiudi()}>
       <form
         className="pa-box"
         onSubmit={(e) => {
           e.preventDefault();
-          if (sceltoOra) salva(sceltoOra);
+          if (sceltoOra && !sceltoAssente) salva(sceltoOra);
         }}
       >
         <small>{m.parte}</small>
@@ -1019,8 +1118,14 @@ function FinestraScegli({
         </label>
         {!attuale && m.valore && !scelto && <p className="pa-aiuto">Scritto prima a mano: «{m.valore}». Sceglilo dall'elenco.</p>}
         <div className="pa-sug" role="listbox" ref={lista}>
-          <b>Abilitati a questa parte</b>
-          {ab.length ? ab.map((p) => riga(p, true)) : <p className="pa-aiuto">Nessun abilitato con queste lettere.</p>}
+          <b>{conSondaggio ? "Abilitati e disponibili" : "Abilitati a questa parte"}</b>
+          {ab.length ? ab.map((p) => riga(p, true)) : <p className="pa-aiuto">Nessun abilitato disponibile con queste lettere.</p>}
+          {abAssenti.length > 0 && (
+            <>
+              <b className="rosso">Abilitati, ma non ci saranno</b>
+              {abAssenti.map((p) => riga(p, true))}
+            </>
+          )}
           {altri ? (
             <>
               <b>Altri fratelli e sorelle (non abilitati)</b>
@@ -1034,6 +1139,11 @@ function FinestraScegli({
             )
           )}
         </div>
+        {(sceltoAssente || (attualeAssente && !scelto)) && (
+          <div className="pa-avviso rosso">
+            <b>{(sceltoOra ?? attuale)!.nome} ha detto che non ci sarà a questa adunanza.</b> Scegli un’altra persona.
+          </div>
+        )}
         {nonAbile && (
           <div className="pa-avviso">
             <b>{sceltoOra!.nome} non è abilitato a questa parte.</b> Se può svolgerla, abilitalo: la prossima volta sarà in cima.
@@ -1065,7 +1175,7 @@ function FinestraScegli({
           <button type="button" className="pa-btn sec" onClick={chiudi}>
             Annulla
           </button>
-          <button className="pa-btn" disabled={!scelto}>
+          <button className="pa-btn" disabled={!scelto || sceltoAssente}>
             Salva
           </button>
         </div>
