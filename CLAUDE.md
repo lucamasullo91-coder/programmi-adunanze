@@ -79,6 +79,12 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 - **Suggerimenti in «scrivi e scegli»** (`suggerimentiProgrammi_`, in `pa_stato.suggerimenti`): conduttore → incaricato e assistenti in cima;
   lettore della Torre di Guardia → per equità prima chi non legge da più tempo (o mai), con «ultima volta il…» / «già in programma il…».
   Il lettore resta scelto a mano.
+- **Disponibilità dal sondaggio** (`disponibilitaProgrammi_`, in `pa_stato.disponibilita`): chi non ci sarà a un'adunanza (sondaggio,
+  periodi «dal… al…», assenze della turnazione: la stessa fonte della turnazione, `assentiMese_`) **non si può scegliere**: compare in rosso
+  «non ci sarà» e `pa_salva` rifiuta il salvataggio (blocco totale, anche per Luca; per cambiare si corregge il sondaggio o la turnazione).
+  Chi compila non vede le risposte, solo questo. Note grigie: «già in programma: …» (altra parte nella stessa adunanza, si può scegliere)
+  e «non ha risposto al sondaggio». Chi era già in programma e poi dice «non ci sono» finisce nel riquadro rosso «Da sostituire» in cima.
+  Sorelle e studenti di Efficaci non ricevono il sondaggio: per loro nessuna indicazione.
 - Conversione dei programmi già compilati: `provaConversioneNomi()` (solo resoconto) e `convertiNomiInCodici()` (backup della scheda + conversione), dall'editor.
 
 ### Ruoli e gruppi · Chi vede cosa

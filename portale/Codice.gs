@@ -1778,7 +1778,7 @@ function pa_stato(k) {
   const p = persone_().find((x) => x.id === io.id) || {};
   const conReparti = !!(io.tutto || p.nominato);
   return { email: io.nome, ruolo: ruolo, impostazioni: coppie_(ss.getSheetByName('Impostazioni')), valori: valori, podio: podioPerProgramma_(valori), persone: personeProgrammi_(ruolo),
-    conReparti: conReparti, reparti: conReparti ? repartiPerProgramma_(false) : {}, senzaWA: true, bloccati: bloccatiDiscorsi_(), suggerimenti: suggerimentiSicuri_(ss), cal: (io.tutto && migraDateProgramma_(valori), calendarioProgramma_()) };
+    conReparti: conReparti, reparti: conReparti ? repartiPerProgramma_(false) : {}, senzaWA: true, bloccati: bloccatiDiscorsi_(), suggerimenti: suggerimentiSicuri_(ss), disponibilita: disponibilitaProgrammi_(), cal: (io.tutto && migraDateProgramma_(valori), calendarioProgramma_()) };
 }
 function suggerimentiSicuri_(ss) { try { return suggerimentiProgrammi_(coppie_(ss.getSheetByName('Programma'))); } catch (e) { return {}; } }
 function pa_salva(k, chiave, valore, info) {
@@ -1791,6 +1791,11 @@ function pa_salva(k, chiave, valore, info) {
   if (valoriDiscorsi_()[chiave] !== undefined) throw new Error('Questo dato viene da «Appuntamenti discorsi pubblici»: si cambia lì.');
   // Dizionario: nei campi dei nomi il Foglio conserva il codice della persona (F001), mai il nome
   if (valore && CAMPO_NOME_.test(chiave)) valore = codiceDaNome_(String(valore));
+  // Blocco: chi ha detto che non ci sarà (sondaggio, assenze della turnazione) non si può mettere in programma
+  if (valore && CAMPO_NOME_.test(chiave) && chiave.indexOf('~prima') < 0 && assenteAllAdunanza_(chiave, valore)) {
+    const p = persone_().find((x) => x.id === valore);
+    throw new Error((p ? nomePersona_(p) : 'Questa persona') + ' ha detto che non ci sarà a questa adunanza. Scegli un\'altra persona.');
+  }
   if (valore && info && info.abil && idPersonaValido_(valore)) segnalaNonAbilitato_(io, valore, String(info.abil), String(info.parte || chiave));
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -2934,18 +2939,59 @@ function assentiSettimane_(cal, anno) {
   for (let m = 0; m < 12; m++) {
     const mese = meseDopo_(anno + '-09', m);
     if (mese < da || mese > a) continue;
-    const st = leggiImpostazione_('reparti:' + mese, null) || {};
-    const ass = st.assenze || {}, per = st.periodi || [], togli = st.togli || {}, sond = {};
-    try { const rd = risposteDelMese_(mese, 'adunanze'); Object.keys(rd.risposte).forEach((id) => rd.risposte[id].r.assenze.forEach((x) => { sond[id + '|' + x] = true; })); } catch (e) {}
-    settimane_(cal, mese).forEach((w) => w.adunanze.forEach((ad) => {
-      const id = w.lunedi + (ad.tipo === 'inf' ? '-INFRA' : '-FINE'), chi = {};
-      Object.keys(ass).forEach((k) => { const [p, x] = k.split('|'); if (x === id && ass[k] === 'A') chi[p] = true; });
-      per.forEach((x) => { if (x && x.tipo !== 'T' && x.dal <= ad.data && (x.al || x.dal) >= ad.data) chi[x.persona_id] = true; });
-      Object.keys(sond).forEach((k) => { const [p, x] = k.split('|'); if (x === id && !togli[k] && !ass[k]) chi[p] = true; });
-      Object.keys(chi).forEach((p) => { const s = out[w.lunedi] = out[w.lunedi] || {}; (s[p] = s[p] || []).push(ad.data); });
-    }));
+    const x = assentiMese_(cal, mese).adunanze;
+    Object.keys(x).forEach((id) => {
+      const lun = id.slice(0, 10);
+      Object.keys(x[id].chi).forEach((p) => { const s = out[lun] = out[lun] || {}; (s[p] = s[p] || []).push(x[id].data); });
+    });
   }
   return out;
+}
+/** Chi non ci sarà a ogni adunanza del mese — una sola fonte per turnazione, pulizie e Programmi adunanze:
+ * assenze segnate nella turnazione, periodi «dal… al…» e risposte «non ci sono» al sondaggio (salvo quelle tolte a mano).
+ * { adunanze: { 'lunedì-INFRA': { data, chi: { F001: true } } }, rd: risposte del sondaggio del mese }. */
+function assentiMese_(cal, mese) {
+  MEMO_.assentiMese = MEMO_.assentiMese || {};
+  if (MEMO_.assentiMese[mese]) return MEMO_.assentiMese[mese];
+  const st = leggiImpostazione_('reparti:' + mese, null) || {};
+  const ass = st.assenze || {}, per = st.periodi || [], togli = st.togli || {}, sond = {};
+  let rd = { risposte: {}, previsti: {} };
+  try { rd = risposteDelMese_(mese, 'adunanze'); Object.keys(rd.risposte).forEach((id) => rd.risposte[id].r.assenze.forEach((x) => { sond[id + '|' + x] = true; })); } catch (e) {}
+  const out = {};
+  settimane_(cal, mese).forEach((w) => w.adunanze.forEach((ad) => {
+    const id = w.lunedi + (ad.tipo === 'inf' ? '-INFRA' : '-FINE'), chi = {};
+    Object.keys(ass).forEach((k) => { const [p, x] = k.split('|'); if (x === id && ass[k] === 'A') chi[p] = true; });
+    per.forEach((x) => { if (x && x.tipo !== 'T' && x.dal <= ad.data && (x.al || x.dal) >= ad.data) chi[x.persona_id] = true; });
+    Object.keys(sond).forEach((k) => { const [p, x] = k.split('|'); if (x === id && !togli[k] && !ass[k]) chi[p] = true; });
+    out[id] = { data: ad.data, chi: chi };
+  }));
+  return MEMO_.assentiMese[mese] = { adunanze: out, rd: rd };
+}
+/** Programmi adunanze: per ogni adunanza da oggi a tre mesi avanti chi non ci sarà («no») e chi doveva rispondere
+ * al sondaggio di quel mese e non l'ha fatto («nr»). Chi compila vede solo questo, non le risposte. */
+function disponibilitaProgrammi_() {
+  try {
+    const cal = leggiImpostazione_('calendario', CALENDARIO_BASE_), oggi = oggi_(), ora = oggi.slice(0, 7), out = {};
+    for (let m = 0; m <= 3; m++) {
+      const mese = meseDopo_(ora, m), x = assentiMese_(cal, mese);
+      const nr = Object.keys(x.rd.previsti).filter((id) => !x.rd.risposte[id]);
+      Object.keys(x.adunanze).forEach((id) => {
+        if (x.adunanze[id].data < oggi) return;
+        out[id] = { no: Object.keys(x.adunanze[id].chi), nr: nr };
+      });
+    }
+    return out;
+  } catch (e) { return {}; }
+}
+/** Il codice scelto non ci sarà a quell'adunanza (secondo il sondaggio o la turnazione)? Solo adunanze da oggi in poi. */
+function assenteAllAdunanza_(chiave, id) {
+  const m = /^(\d{4}-\d{2}-\d{2})-(inf|fs)[-:]/.exec(chiave);
+  if (!m || !idPersonaValido_(id)) return false;
+  const ad = m[1] + (m[2] === 'inf' ? '-INFRA' : '-FINE');
+  try {
+    const x = assentiMese_(leggiImpostazione_('calendario', CALENDARIO_BASE_), m[1].slice(0, 7)).adunanze[ad];
+    return !!(x && x.data >= oggi_() && x.chi[id]);
+  } catch (e) { return false; }
 }
 /** Una settimana del programma pulizie (salvata da sola: chi compila insieme non si sovrascrive). */
 function salvaPulizia(k, anno, lunedi, riga) {
