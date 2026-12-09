@@ -3151,6 +3151,8 @@ const DS_CONG_BASE_ = [
   ['Chiaia', 'Via Leo'], ['Colli Aminei', 'Via Leo'], ['Marianella', 'Via Leo'],
   ['Bagnoli', 'Monteruscello'], ['Campi Flegrei', 'Monteruscello'], ['Cavalleggeri', 'Monteruscello'],
 ].map((x) => ({ nome: x[0], sala: x[1], g: '', ora: '' }));
+/** Fin dove arriva il calendario dei nostri oratori (si cambia nelle Impostazioni della sezione). */
+const DS_CAL_FINO_ = '2027-12-31';
 const DS_PROMEMORIA_BASE_ = { giorni: [30, 15, 7, 3], riconferma: 14, ora: '08:00',
   testo: 'Caro {nome}, ti ricordiamo il discorso pubblico di {giorno} alle {ora} nella congregazione di {congregazione} ({sala}), schema n. {schema}. Grazie!' };
 
@@ -3192,7 +3194,7 @@ function discorsi_() {
     return { id: String(r[0]), tipo: String(r[1]) === 'uscita' ? 'uscita' : 'visita', data: testoCella_(r[2]).slice(0, 10), ora: dsOra_(r[3]),
       oratore: String(r[4] || ''), cong: String(r[5] || ''), schema: String(r[6] || '').trim(), cantico: String(r[7] || '').trim(),
       agg: String(r[8] || ''), ric: String(r[9] || ''), stato: String(r[10] || ''), note: String(r[11] || ''),
-      tel: String(altro.tel || ''), email: String(altro.email || ''), campi: altro.campi || {}, cont: !!altro.cont, riga: i + 2 };
+      tel: String(altro.tel || ''), email: String(altro.email || ''), campi: altro.campi || {}, cont: !!altro.cont, forz: !!altro.forz, riga: i + 2 };
   });
 }
 /** «10:00» anche quando il Foglio ha trasformato l'orario in una data. */
@@ -3205,7 +3207,8 @@ function dsSchemi_() { return MEMO_.dsSchemi || (MEMO_.dsSchemi = leggiImpostazi
 function dsTemi_() { const out = {}; dsSchemi_().forEach((x) => { out[String(x[0])] = { tema: String(x[1] || ''), img: !!x[2] }; }); return out; }
 function dsImpostazioni_() {
   const x = leggiImpostazione_('discorsi:impostazioni', {});
-  return { congregazioni: x.congregazioni || DS_CONG_BASE_, campi: x.campi || [], promemoria: Object.assign({}, DS_PROMEMORIA_BASE_, x.promemoria || {}) };
+  return { congregazioni: x.congregazioni || DS_CONG_BASE_, campi: x.campi || [], promemoria: Object.assign({}, DS_PROMEMORIA_BASE_, x.promemoria || {}),
+    calFino: /^\d{4}-\d{2}-\d{2}$/.test(x.calFino || '') ? x.calFino : DS_CAL_FINO_ };
 }
 /** La colonna «Oratore esterno» dell'anagrafica (abilitazione), o null. */
 function colonnaOratoreEsterno_() { return strutturaMemo_().find((x) => x.tipo === 'check' && /oratore\s+esterno/i.test(x.titolo)) || null; }
@@ -3241,7 +3244,7 @@ function ds_stato(k, anno) {
     .sort((a, b) => (a.cognome + ' ' + a.nome).localeCompare(b.cognome + ' ' + b.nome, 'it'));
   const lista = discorsi_().map((d) => {
     const x = { id: d.id, tipo: d.tipo, data: d.data, ora: d.ora, oratore: d.oratore, nome: d.tipo === 'uscita' ? dsNome_(d.oratore) : d.oratore, cong: d.cong, schema: d.schema,
-      cantico: d.cantico, agg: d.agg, ric: d.ric, stato: d.stato, note: d.note, campi: d.campi, cont: d.cont };
+      cantico: d.cantico, agg: d.agg, ric: d.ric, stato: d.stato, note: d.note, campi: d.campi, cont: d.cont, forz: d.forz };
     if (scrive) { x.tel = d.tel; x.email = d.email; }
     return x;
   });
@@ -3250,7 +3253,8 @@ function ds_stato(k, anno) {
   return { livello: liv, tutto: !!io.tutto, oggi: oggi, anno: anno, settimane: dsSettimane_(anno), discorsi: lista, schemi: dsSchemi_(),
     congregazioni: imp.congregazioni, campi: imp.campi, promemoria: scrive ? imp.promemoria : null, oratori: oratori,
     colonnaOratori: col ? col.titolo : '', reparto: repartoDiscorsi_(), periodi: cal.periodi || [], repertorio: leggiImpostazione_('discorsi:repertorio', {}),
-    cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), quota: scrive && io.tutto ? quotaEmail_() : null };
+    cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), quota: scrive && io.tutto ? quotaEmail_() : null,
+    calFino: imp.calFino, assenti: scrive ? assentiOratori_(oratori.map((o) => o.id)) : {} };
 }
 
 function quotaEmail_() { try { return MailApp.getRemainingDailyQuota(); } catch (e) { return null; } }
@@ -3265,7 +3269,7 @@ function dsPulisci_(d) {
   return x;
 }
 function dsRiga_(id, x, io) {
-  const altro = {}; if (x.tel) altro.tel = x.tel; if (x.email) altro.email = x.email; if (Object.keys(x.campi).length) altro.campi = x.campi; if (x.cont) altro.cont = true;
+  const altro = {}; if (x.tel) altro.tel = x.tel; if (x.email) altro.email = x.email; if (Object.keys(x.campi).length) altro.campi = x.campi; if (x.cont) altro.cont = true; if (x.forz) altro.forz = true;
   return [id, x.tipo, x.data, x.ora, x.oratore, x.cong, x.schema, x.cantico, x.agg, x.ric, x.stato, x.note, Object.keys(altro).length ? JSON.stringify(altro) : '', new Date(), io.nome];
 }
 /** Nuovo appuntamento o modifica (d.id). Nel calendario degli oratori in visita c'è un solo discorso per adunanza. */
@@ -3273,6 +3277,7 @@ function ds_salva(k, d) {
   const io = dsScrittore_(k);
   const x = dsPulisci_(d || {});
   if (x.tipo === 'uscita' && !x.oratore) throw new Error('Scegli l\'oratore.');
+  let forzato = null;
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = dsScheda_(); dimentica_('Discorsi');
@@ -3282,6 +3287,15 @@ function ds_salva(k, d) {
       if (doppio) throw new Error('Per questa settimana c\'è già un oratore in visita (' + doppio.oratore + '). Modifica quello o segnalo «Annullato».');
     }
     const vecchio = d.id ? tutti.find((y) => y.id === String(d.id)) : null;
+    // Nostri oratori: un solo discorso per fine settimana e niente discorsi quando hanno detto che non ci sono.
+    // Chi scrive può forzare (l'oratore è d'accordo): resta segnato come eccezione e Luca riceve un avviso.
+    if (x.tipo === 'uscita' && x.stato !== 'Annullato') {
+      const motivi = conflittiUscita_(x, vecchio ? vecchio.id : '', tutti);
+      const gia = vecchio && vecchio.forz && vecchio.oratore === x.oratore && vecchio.data === x.data; // eccezione già accettata
+      if (motivi.length && !d.forza && !gia) throw new Error('FORZA|' + motivi.join('\n'));
+      x.forz = motivi.length > 0;
+      if (x.forz && !gia) forzato = motivi;
+    }
     const id = vecchio ? vecchio.id : 'D' + nuovoCodice_().slice(0, 10);
     const riga = dsRiga_(id, x, io);
     if (vecchio) sh.getRange(vecchio.riga, 1, 1, riga.length).setValues([riga]);
@@ -3289,7 +3303,39 @@ function ds_salva(k, d) {
     dimentica_('Discorsi');
   } finally { lock.releaseLock(); }
   registroUnaVolta_(io, 'discorsi', 'appuntamenti dei discorsi modificati');
+  if (forzato) segnalaForzato_(io, x, forzato);
   return ds_stato(k, d.anno);
+}
+/** Perché un nostro oratore non dovrebbe uscire in quella data: un altro discorso lo stesso giorno o nello stesso fine settimana
+ * (sabato e domenica), oppure ha detto che non ci sarà all'adunanza di quel fine settimana (sondaggio o assenze della turnazione). */
+function conflittiUscita_(x, id, tutti) {
+  const out = [], fs = (s) => [0, 6].indexOf(d_(s).getUTCDay()) >= 0, quando = (s) => GIORNI_IT_[d_(s).getUTCDay()] + ' ' + d_(s).getUTCDate() + ' ' + MESI_IT_[d_(s).getUTCMonth()];
+  // (un fine settimana con due discorsi già accettato come eccezione non blocca le modifiche dell'altro discorso)
+  tutti.filter((y) => y.tipo === 'uscita' && y.stato !== 'Annullato' && y.id !== id && y.oratore === x.oratore).forEach((y) => {
+    if (y.data === x.data) out.push('Ha già un discorso lo stesso giorno' + (y.cong ? ' a ' + y.cong : '') + '.');
+    else if (fs(x.data) && fs(y.data) && lunediDi_(y.data) === lunediDi_(x.data) && !y.forz) out.push('Ha già un discorso ' + quando(y.data) + (y.cong ? ' a ' + y.cong : '') + '.');
+  });
+  if (fs(x.data) && (assentiOratori_([x.oratore])[lunediDi_(x.data)] || []).length) out.push('Ha detto che non ci sarà all\'adunanza di quel fine settimana.');
+  return out;
+}
+/** Per ogni settimana (lunedì) i nostri oratori che hanno detto che non ci saranno all'adunanza del fine settimana:
+ * la stessa fonte dei Programmi adunanze (sondaggio, periodi «dal… al…», assenze della turnazione), da oggi a tre mesi. */
+function assentiOratori_(ids) {
+  const out = {}, d = disponibilitaProgrammi_();
+  Object.keys(d).forEach((a) => {
+    if (!/-FINE$/.test(a)) return;
+    const chi = d[a].no.filter((p) => ids.indexOf(p) >= 0);
+    if (chi.length) out[a.slice(0, 10)] = chi;
+  });
+  return out;
+}
+function segnalaForzato_(io, x, motivi) {
+  try {
+    const testo = dsNome_(x.oratore) + ' in uscita ' + x.data + (x.cong ? ' a ' + x.cong : '') + ' salvato lo stesso: ' + motivi.join(' ');
+    scheda_('Registro').appendRow([new Date(), io.id, io.nome, 'discorso forzato', testo]);
+    const chat = PropertiesService.getUserProperties().getProperty('TELEGRAM_CHAT');
+    if (chat) telegram_('sendMessage', { chat_id: chat, text: '⚠️ Discorsi: ' + testo + ' (da ' + io.nome + ').' });
+  } catch (e) {}
 }
 function ds_elimina(k, id, anno) {
   const io = dsScrittore_(k);
@@ -3355,6 +3401,7 @@ function ds_salvaImpostazioni(k, d, anno) {
   if (d.campi) v.campi = d.campi.filter((c) => c && String(c.nome || '').trim()).slice(0, 20).map((c, i) => ({ id: String(c.id || 'c' + Date.now().toString(36) + i).slice(0, 40),
     nome: String(c.nome).trim().slice(0, 40), tipo: ['testo', 'sino', 'elenco'].indexOf(c.tipo) >= 0 ? c.tipo : 'testo',
     opzioni: String(c.opzioni || '').slice(0, 300), vale: ['visita', 'uscita', 'entrambi'].indexOf(c.vale) >= 0 ? c.vale : 'entrambi', bacheca: !!c.bacheca }));
+  if (d.calFino && /^\d{4}-\d{2}-\d{2}$/.test(d.calFino)) v.calFino = d.calFino;
   if (d.promemoria) {
     const p = d.promemoria;
     v.promemoria = { giorni: (p.giorni || []).map(Number).filter((g) => g > 0 && g <= 120).sort((a, b) => b - a).slice(0, 8),
