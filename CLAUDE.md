@@ -163,6 +163,15 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   `discorsi:repertorio`, altrimenti quelli già usati) e «In arrivo» (mese per mese, una scheda per settimana: oratore, congregazione,
   schema e tre stati da toccare — Contattato (`cont` in «Altro»), Ha confermato (Stato), Immagini ricevute — con `ds_segna`;
   settimane da prenotare in rosso, senza adunanza in grigio). Chi non è in anagrafica (`txt:`) resta, con la scritta «non è in anagrafica».
+- **Disponibilità oratori** (scheda per chi scrive): tabella del mese (nostri oratori in riga, sabato e domenica di ogni fine settimana
+  in colonna) e calendario del singolo oratore mese per mese, da oggi fino a `discorsi:impostazioni.calFino` (predefinito 31/12/2027,
+  si cambia nelle Impostazioni). Stati: libero (verde, tocca → nuovo appuntamento con oratore e data), discorso fissato (viola),
+  già un discorso nello stesso fine settimana (grigio), «ha detto che non ci sarà» all'adunanza di quel fine settimana (rosa: sondaggio e
+  assenze della turnazione, `assentiOratori_` → la stessa fonte dei Programmi adunanze, da oggi a tre mesi).
+- **Un discorso per fine settimana:** `ds_salva` rifiuta un'uscita lo stesso giorno o nello stesso fine settimana (sabato + domenica) di un'altra,
+  o in un fine settimana in cui l'oratore ha detto che non ci sarà (`conflittiUscita_`). Chi scrive può salvare lo stesso
+  («Salva lo stesso (l'oratore è d'accordo)», `forza`): resta segnato come eccezione (`forz` in «Altro», bordo giallo), riga nel Registro
+  e Telegram a Luca. Modificare un'eccezione già accettata non chiede di nuovo.
 - Storico importato il 4 dic 2026 dal file «APPUNTAMENTI DISCORSI» (2026 e 2027; righe del foglio 2027 con data 2026 = stesse date nel 2027).
 - Analisi (Luca e reparto): storico per schema con date gg/mm/aaaa e oratore, schemi ripetuti nell'anno, stesso oratore/stesso schema,
   oratori frequenti, schemi mai fatti, scambi per congregazione, uscite per oratore.
