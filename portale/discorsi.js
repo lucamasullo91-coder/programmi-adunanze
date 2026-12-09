@@ -158,7 +158,7 @@
       const fatti = o.usc.filter((x) => x.data < oggi && x.stato !== 'Annullato');
       const sch = (rep[o.id] && rep[o.id].length ? rep[o.id].map(String) : Array.from(new Set(o.usc.map((x) => x.schema).filter(Boolean)))).sort((a, b) => a - b);
       const fuori = o.id.indexOf('txt:') === 0;
-      return '<article class="dp-c"><div class="dp-b"><b>' + esc(o.nome.toUpperCase()) + '</b><span>' + (fuori ? 'non è in anagrafica · ' : '') + fut.length + (fut.length === 1 ? ' appuntamento' : ' appuntamenti') + (fatti.length ? ' · ' + fatti.length + ' svolti' : '') + '</span></div>' +
+      return '<article class="dp-c"><div class="dp-b"' + (!fuori && scrive() ? ' data-ds="dispOr" data-id="' + esc(o.id) + '" style="cursor:pointer"' : '') + '><b>' + esc(o.nome.toUpperCase()) + (!fuori && scrive() ? ' <small style="font-weight:500;opacity:.85">· calendario ›</small>' : '') + '</b><span>' + (fuori ? 'non è in anagrafica · ' : '') + fut.length + (fut.length === 1 ? ' appuntamento' : ' appuntamenti') + (fatti.length ? ' · ' + fatti.length + ' svolti' : '') + '</span></div>' +
         (fut.length ? fut.map((x) => { const c = congDi(x.cong); return '<div class="dp-a"' + (scrive() ? ' data-ds="apri" data-id="' + esc(x.id) + '" style="cursor:pointer"' : '') + '><div class="d">' + esc(lungoAnno(x.data)) + '</div><div class="c">' + esc(x.cong || 'Congregazione da indicare') + '</div><div class="r">' + schemaTesto(x.schema, T) + '</div><div class="r">' + esc(giornoOra(x)) + '</div>' + (c.sala ? '<div class="s">' + esc(c.sala) + '</div>' : '') + (x.stato === 'Da confermare' ? '' : '') + '</div>'; }).join('') : '<div class="dp-v">Nessun appuntamento in programma.</div>') +
         (sch.length ? '<div class="dp-sch"><b>SCHEMI CHE PRONUNCIA</b>' + sch.map((n) => '<span>n. ' + esc(n) + (T[n] && T[n].tema ? ' – ' + esc(T[n].tema) : '') + '</span>').join('') + '</div>' : '') + '</article>';
     }).join('');
@@ -191,6 +191,104 @@
   function vistaPano() {
     return '<h3 class="dp-h">I nostri oratori</h3><p class="dp-sub">Gli appuntamenti presi per ogni fratello, anche per il prossimo anno, e gli schemi che pronuncia.</p><div class="dp-g">' + nostriOratori() + '</div>' +
       '<h3 class="dp-h" style="margin-top:26px">In arrivo</h3><p class="dp-sub">Settimana per settimana, chi viene da noi e cosa manca ancora' + (scrive() ? ' (tocca un riquadro colorato per segnarlo)' : '') + '.</p>' + inArrivo();
+  }
+
+  /* ── Disponibilità dei nostri oratori: chi è libero in ogni fine settimana (tabella del mese) e il calendario di un oratore.
+   * Occupato = un discorso quel giorno; non disponibile = un discorso l'altro giorno dello stesso fine settimana,
+   * oppure ha detto che non ci sarà all'adunanza di quel fine settimana (sondaggio, assenze della turnazione: U.d.assenti). ── */
+  const cssD = document.createElement('style');
+  cssD.textContent = `
+  .dd-wrap{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:#fff}
+  .dd-t{border-collapse:collapse;font-size:12px;min-width:100%}
+  .dd-t th{background:${VIOLA};color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:5px 4px;text-align:center;white-space:nowrap}
+  .dd-t thead tr+tr th{background:#6E3A62;font-size:9.5px;padding:3px 4px}
+  .dd-t tbody th{position:sticky;left:0;z-index:1;background:#fff;color:#1F2630;text-align:left;font-size:12.5px;letter-spacing:0;padding:6px 8px;border-bottom:1px solid #ECEAE5;cursor:pointer;min-width:118px;text-transform:none}
+  .dd-t tbody th u{text-decoration:none;color:${VIOLA};font-size:11px;font-weight:600}
+  .dd-t td{border:1px solid #fff;padding:0 2px;height:34px;min-width:44px;max-width:64px;text-align:center;font-size:10.5px;font-weight:700;line-height:1.1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .dd-c.lib{background:#E3F1E8;color:#2E7D4F;cursor:pointer}.dd-c.occ{background:${VIOLA};color:#fff;cursor:pointer}
+  .dd-c.blk{background:#E4E3DF;color:#7A8590;cursor:pointer}.dd-c.ass{background:#FBE3E1;color:#B3261E;cursor:pointer}
+  .dd-c.fz{box-shadow:inset 0 0 0 3px #F2C66D}.dd-c.pass{opacity:.4;cursor:default}
+  .dd-leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--slate);margin:8px 0 0}
+  .dd-leg span:before{content:'';display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;background:var(--c)}
+  .dd-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+  .dd-mese{margin:16px 0 6px;font-family:'Fira Sans Condensed','Fira Sans',sans-serif;font-size:15px;font-weight:700;letter-spacing:.06em;color:${VIOLA};text-transform:uppercase}
+  .dd-w{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+  .dd-g{border-radius:8px;padding:8px 10px;min-height:44px;display:grid;align-content:start;gap:2px}
+  .dd-g b{font-family:'Fira Sans Condensed','Fira Sans',sans-serif;font-size:13.5px;letter-spacing:.04em}
+  .dd-g small{font-size:12px;font-weight:500;line-height:1.25}
+  .dd-g.lib{background:#E3F1E8;color:#2E7D4F;cursor:pointer}.dd-g.occ{background:${VIOLA};color:#fff;cursor:pointer}
+  .dd-g.blk{background:#ECEAE5;color:#6B7480;cursor:pointer}.dd-g.ass{background:#FBE3E1;color:#8A1F17;cursor:pointer}
+  .dd-g.fz{box-shadow:inset 0 0 0 3px #F2C66D}.dd-g.pass{opacity:.45;cursor:default}`;
+  document.head.appendChild(cssD);
+  const finoCal = () => U.d.calFino || '2027-12-31';
+  const meseDopo = (m) => { const y = +m.slice(0, 4), n = +m.slice(5, 7); return n === 12 ? (y + 1) + '-01' : y + '-' + String(n + 1).padStart(2, '0'); };
+  function mesiDisp() { const out = [], f = finoCal().slice(0, 7); let m = U.d.oggi.slice(0, 7); while (m <= f && out.length < 36) { out.push(m); m = meseDopo(m); } return out; }
+  function sabati(m) {
+    const out = [], d = dt(m + '-01');
+    while (d.getUTCDay() !== 6) d.setUTCDate(d.getUTCDate() + 1);
+    while (d.toISOString().slice(0, 7) === m) { const g = d.toISOString().slice(0, 10); if (g <= finoCal()) out.push(g); d.setUTCDate(d.getUTCDate() + 7); }
+    return out;
+  }
+  const fineSett = (g) => [0, 6].indexOf(dt(g).getUTCDay()) >= 0;
+  /** Lo stato di un nostro oratore in un giorno del fine settimana. */
+  function giornoOr(oid, g) {
+    const usc = attivi().filter((x) => x.tipo === 'uscita' && x.oratore === oid);
+    const x = usc.find((y) => y.data === g);
+    if (x) return { k: 'occ', x: x };
+    const altro = usc.find((y) => fineSett(y.data) && lunedi(y.data) === lunedi(g));
+    if (altro) return { k: 'blk', x: altro };
+    if (((U.d.assenti || {})[lunedi(g)] || []).indexOf(oid) >= 0) return { k: 'ass' };
+    return { k: 'lib' };
+  }
+  const corta = (c) => { const t = String(c || '').replace(/^napoli\s+/i, ''); return t.length > 8 ? t.slice(0, 7) + '.' : t || '?'; };
+  /** Attributi per toccare un giorno: apre l'appuntamento, oppure un nuovo appuntamento con oratore e data già scelti. */
+  function tocco(oid, g, st) {
+    if (st.k === 'occ') return ' data-ds="apri" data-id="' + esc(st.x.id) + '"';
+    if (g < U.d.oggi) return '';
+    return ' data-ds="apri" data-tipo="uscita" data-oratore="' + esc(oid) + '" data-data="' + g + '"';
+  }
+  function testoGiorno(st, g) {
+    if (st.k === 'occ') return (st.x.cong || 'Congregazione da indicare') + (st.x.schema ? ' · n. ' + st.x.schema : '') + (st.x.stato === 'Da confermare' ? ' · da confermare' : '') + (st.x.forz ? ' · eccezione voluta' : '');
+    if (st.k === 'blk') return 'Ha già un discorso ' + GIORNI[dt(st.x.data).getUTCDay()];
+    if (st.k === 'ass') return 'Ha detto che non ci sarà';
+    return g < U.d.oggi ? '' : 'Libero';
+  }
+  const legenda = () => '<p class="dd-leg"><span style="--c:#E3F1E8">Libero (tocca per fissare)</span><span style="--c:' + VIOLA + '">Discorso fissato</span><span style="--c:#E4E3DF">Ha già un discorso nello stesso fine settimana</span><span style="--c:#FBE3E1">Ha detto che non ci sarà</span><span style="--c:#F2C66D">Eccezione voluta (due discorsi)</span></p>';
+  function nomeOr(oid) { const o = contatto(oid); return o ? (o.nome + ' ' + o.cognome).trim() : oid; }
+  function vistaDisp() {
+    const mesi = mesiDisp(), O = U.d.oratori || [];
+    if (!mesi.length) return '<p class="nota">Il calendario arriva fino al ' + esc(dmy(finoCal())) + ': spostalo più avanti nelle Impostazioni.</p>';
+    if (U.oratore && contatto(U.oratore)) {
+      const oid = U.oratore;
+      let h = '<div class="dd-top"><button class="btn soft" data-ds="dtutti">‹ Tutti gli oratori</button><b style="font-size:17px;color:' + VIOLA + '">' + esc(nomeOr(oid).toUpperCase()) + '</b></div>' +
+        '<p class="dp-sub">Mese per mese fino al ' + esc(dmy(finoCal())) + '. Tocca un giorno libero per fissare un discorso, uno viola per aprirlo.</p>';
+      mesi.forEach((m) => {
+        h += '<div class="dd-mese">' + esc(MESI[+m.slice(5) - 1] + ' ' + m.slice(0, 4)) + '</div>';
+        sabati(m).forEach((sab) => {
+          h += '<div class="dd-w">' + [sab, piu(sab, 1)].map((g) => {
+            const st = giornoOr(oid, g);
+            return '<div class="dd-g ' + st.k + (g < U.d.oggi ? ' pass' : '') + (st.x && st.x.forz && st.k === 'occ' ? ' fz' : '') + '"' + tocco(oid, g, st) + '><b>' + esc(lungo(g).replace(/(\S+) (\d+) (\S+)/, (a, x, y, z) => x.slice(0, 3) + ' ' + y + ' ' + z.slice(0, 3))) + '</b><small>' + esc(testoGiorno(st, g)) + '</small></div>';
+          }).join('') + '</div>';
+        });
+      });
+      return h + legenda();
+    }
+    if (mesi.indexOf(U.dmese) < 0) U.dmese = mesi[0];
+    const sb = sabati(U.dmese);
+    let h = '<p class="dp-sub">Chi è libero in ogni fine settimana del mese. Tocca un nome per il suo calendario fino al ' + esc(dmy(finoCal())) + ', un giorno libero per fissare un discorso.</p>' +
+      '<div class="dp-m">' + mesi.map((m) => '<button data-ds="dmese" data-v="' + m + '" class="' + (m === U.dmese ? 'on' : '') + '">' + Cap(MESI[+m.slice(5) - 1]) + ' ' + m.slice(0, 4) + '</button>').join('') + '</div>';
+    if (!O.length) return h + '<p class="nota">Nessun oratore: in anagrafica serve la spunta «Oratore esterno».</p>';
+    h += '<div class="dd-wrap"><table class="dd-t"><thead><tr><th rowspan="2">Oratore</th>' + sb.map((g) => { const d = dt(g), e = dt(piu(g, 1)); return '<th colspan="2">' + d.getUTCDate() + (d.getUTCMonth() !== e.getUTCMonth() ? ' ' + MESI3[d.getUTCMonth()] : '') + '–' + e.getUTCDate() + ' ' + MESI3[e.getUTCMonth()].toUpperCase() + '</th>'; }).join('') + '</tr><tr>' +
+      sb.map(() => '<th>SAB</th><th>DOM</th>').join('') + '</tr></thead><tbody>';
+    O.forEach((o) => {
+      const n = attivi().filter((x) => x.tipo === 'uscita' && x.oratore === o.id && x.data >= U.d.oggi).length;
+      h += '<tr><th data-ds="dispOr" data-id="' + esc(o.id) + '">' + esc(o.cognome + ' ' + o.nome) + '<br><u>' + n + (n === 1 ? ' appuntamento' : ' appuntamenti') + ' ›</u></th>' +
+        sb.map((sab) => [sab, piu(sab, 1)].map((g) => {
+          const st = giornoOr(o.id, g), t = st.k === 'occ' ? corta(st.x.cong) : st.k === 'blk' ? '—' : st.k === 'ass' ? 'assente' : '';
+          return '<td class="dd-c ' + st.k + (g < U.d.oggi ? ' pass' : '') + (st.x && st.x.forz && st.k === 'occ' ? ' fz' : '') + '"' + tocco(o.id, g, st) + ' title="' + esc(giornoIt(g) + ': ' + testoGiorno(st, g)) + '">' + esc(t) + '</td>';
+        }).join('')).join('') + '</tr>';
+    });
+    return h + '</tbody></table></div>' + legenda();
   }
 
   function carica(anno) {
@@ -322,9 +420,9 @@
   }
 
   /* ── scheda di un appuntamento ── */
-  function nuovoRec(tipo, data) {
+  function nuovoRec(tipo, data, oratore) {
     const w = U.d.settimane.find((s) => s.data && s.data >= U.d.oggi && !visitaDi(s.lunedi));
-    return { tipo: tipo, data: data || (tipo === 'visita' && w ? w.data : ''), ora: '', oratore: '', cong: '', schema: '', cantico: '', agg: '', ric: '', stato: 'Da confermare', note: '', tel: '', email: '', campi: {} };
+    return { tipo: tipo, data: data || (tipo === 'visita' && w ? w.data : ''), ora: '', oratore: oratore || '', cong: '', schema: '', cantico: '', agg: '', ric: '', stato: 'Da confermare', note: '', tel: '', email: '', campi: {} };
   }
   function scheda(f) {
     const T = temi(), vis = f.tipo === 'visita', t = T[f.schema] || {};
@@ -366,6 +464,8 @@
     });
     h += '<label class="w">Note<input data-f="note" value="' + esc(f.note) + '"></label>';
     if (vis) h += '<p class="h w" style="margin:0">🔒 Telefono ed email li vedete solo tu e il reparto. Salvando, oratore, congregazione, schema, tema e cantico vanno da soli nel <b>programma del fine settimana</b>.</p>';
+    if (f.avviso) h += '<div class="ds-warn w" style="margin:0;display:grid;gap:8px"><b>Attenzione</b>' + f.avviso.split('\n').map((r) => '<span>' + esc(r) + '</span>').join('') +
+      '<button class="btn" data-ds="salvaForza" style="justify-self:start;background:#B3261E;border-color:#B3261E">Salva lo stesso (l\'oratore è d\'accordo)</button></div>';
     h += '<div class="az">' + (f.id ? '<button class="btn soft" data-ds="elimina" style="color:#B3261E;border-color:#B3261E;margin-right:auto">Elimina</button>' : '') +
       '<button class="btn soft" data-ds="chiudi">Annulla</button><button class="btn" data-ds="salva" style="background:' + (vis ? VIOLA : '#3E4A59') + ';border-color:' + (vis ? VIOLA : '#3E4A59') + '">Salva appuntamento</button></div></div>';
     return h;
@@ -463,11 +563,14 @@
   function vistaImpostazioni() {
     const D = U.d;
     if (!U.imp) U.imp = { cong: JSON.parse(JSON.stringify(D.congregazioni || [])), campi: JSON.parse(JSON.stringify(D.campi || [])), pr: JSON.parse(JSON.stringify(D.promemoria || {})),
-      contatti: {}, testo: '', righe: null, map: [], tipo: 'visita' };
+      contatti: {}, testo: '', righe: null, map: [], tipo: 'visita', calFino: D.calFino || '2027-12-31' };
     const I = U.imp, GG = ['', 'domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
     let h = '';
 
     if (!D.colonnaOratori) h += '<div class="ds-warn">In anagrafica non c\'è la colonna <b>Oratore esterno</b> tra le abilitazioni: nella scelta dei nostri oratori compaiono tutti i fratelli.</div>';
+    // fin dove arriva la disponibilità dei nostri oratori
+    h += '<section class="ds-sez"><h3>Disponibilità oratori</h3><div class="cp"><p class="nota" style="margin:0">Il calendario dei nostri oratori arriva fino a questa data.</p>' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="date" data-icf-fino value="' + esc(I.calFino) + '" style="width:auto"><button class="btn small" data-ds="salvaImp" data-q="fino">Salva</button></div></div></section>';
     // congregazioni
     h += '<section class="ds-sez"><h3>Congregazioni</h3><div class="cp"><p class="nota" style="margin:0">Sala, giorno e ora dell\'adunanza del fine settimana: per gli oratori in uscita si compilano da soli.</p><table>' +
       I.cong.map((c, i) => '<tr><td><input data-ic="' + i + '" data-k="nome" value="' + esc(c.nome) + '" placeholder="Congregazione"></td><td><input data-ic="' + i + '" data-k="sala" value="' + esc(c.sala) + '" placeholder="Sala"></td>' +
@@ -560,7 +663,7 @@
     const h0 = P.testata('Appuntamenti discorsi pubblici', U.d ? 'Anno teocratico ' + U.d.anno + '/' + (U.d.anno + 1) : '', 'home');
     if (!U.d) { if (!U.carico) carica(U.anno); return h0 + '<p class="nota">Carico…</p>'; }
     const sc = scrive();
-    const tabs = (sc ? [['pano', 'Panoramica']] : []).concat([['cal', 'Calendario']]).concat(sc ? [['nuovo', '+ Nuovo appuntamento']] : []).concat([['schemi', 'Elenco schemi']]).concat(sc ? [['analisi', 'Analisi'], ['imp', 'Impostazioni']] : []);
+    const tabs = (sc ? [['pano', 'Panoramica'], ['disp', 'Disponibilità oratori']] : []).concat([['cal', 'Calendario']]).concat(sc ? [['nuovo', '+ Nuovo appuntamento']] : []).concat([['schemi', 'Elenco schemi']]).concat(sc ? [['analisi', 'Analisi'], ['imp', 'Impostazioni']] : []);
     if (!tabs.some((t) => t[0] === U.tab)) U.tab = tabs[0][0];
     let h = h0 + '<div class="ds-bar"><div class="ds-seg">' + tabs.map((t) => '<button data-ds="tab" data-v="' + t[0] + '" class="' + (U.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>';
     if (U.tab === 'cal' || U.tab === 'analisi') h += '<span class="ds-anno" style="margin-left:auto"><button data-ds="anno" data-v="-1" aria-label="Anno prima">‹</button>' + U.anno + '/' + (U.anno + 1) + '<button data-ds="anno" data-v="1" aria-label="Anno dopo">›</button></span>';
@@ -569,6 +672,7 @@
     if (sc && !D.reparto) h += '<div class="ds-warn">In anagrafica manca ancora il reparto <b>Appuntamenti discorsi pubblici</b> (sezione «Ruoli nei reparti»): finché manca, la sezione la vedi solo tu (e in sola lettura chi compila il fine settimana).' +
       (D.tutto ? ' <button class="btn small" data-ds="creaReparto" style="margin-left:6px">Aggiungi il reparto</button>' : '') + '</div>';
     if (U.tab === 'pano') h += vistaPano();
+    else if (U.tab === 'disp') h += vistaDisp();
     else if (U.tab === 'cal') {
       h += '<div class="ds-bar"><div class="ds-seg g"><button data-ds="lato" data-v="visita" class="' + (U.lato === 'visita' ? 'on' : '') + '">Oratori in visita</button><button data-ds="lato" data-v="uscita" class="' + (U.lato === 'uscita' ? 'on' : '') + '">Oratori in uscita</button></div></div>';
       if (U.form && sc) h += datalist() + '<section class="ds-box' + (U.form.tipo === 'uscita' ? ' g' : '') + '" style="margin-bottom:14px"><header><div><small>' + esc(U.form.id ? 'MODIFICA' : 'NUOVO APPUNTAMENTO') + '</small><b>' + (U.form.tipo === 'visita' ? 'ORATORE IN VISITA' : 'ORATORE IN USCITA') + '</b></div><button data-ds="chiudi" aria-label="Chiudi">−</button></header>' + scheda(U.form) + '</section>';
@@ -588,40 +692,55 @@
     const a = document.getElementById('dsTema'); if (a) a.textContent = t ? t.tema : n ? 'Schema non nell\'elenco: aggiungilo in «Elenco schemi»' : '';
     const b = document.getElementById('dsImg'); if (b) b.textContent = t ? (t.img ? 'Sì' : 'No') : '—';
   }
-  function salvaScheda() {
+  function salvaScheda(forza) {
     const f = leggiScheda();
+    delete f.avviso;
+    if (forza) f.forza = true;
     if (!f.data) return P.toast('Manca la data', true);
     if (f.tipo === 'visita' && !f.oratore) return P.toast('Scrivi nome e cognome dell\'oratore', true);
     if (f.tipo === 'uscita' && !f.oratore) return P.toast('Scegli l\'oratore', true);
     f.anno = U.anno;
-    return dopo(P.srv('ds_salva', f), 'Appuntamento salvato').then(() => {
+    return P.srv('ds_salva', f).then((d) => {
+      U.d = d; U.anno = d.anno; P.toast(forza ? 'Appuntamento salvato come eccezione' : 'Appuntamento salvato');
       U.form = null;
       if (U.tab !== 'nuovo') U.lato = f.tipo;
+      if (U.ritorno) { U.tab = U.ritorno; U.ritorno = null; return P.disegna(); }
       rd();
-    }).catch(() => {});
+    }).catch((e) => {
+      // un altro discorso nello stesso fine settimana o un'assenza dichiarata: si può salvare lo stesso
+      // Apps Script può aggiungere davanti «Error: » o «Exception: »: si cerca il segno dovunque sia
+      const m = /FORZA\|([\s\S]*)$/.exec(String(e.message || ''));
+      if (m) { U.form = Object.assign(leggiScheda(), { avviso: m[1] }); return rd(); }
+      P.toast(e.message, true);
+    });
   }
   P.app.addEventListener('click', (e) => {
     if (S.vista !== 'discorsi') return;
     const u = e.target.closest('[data-ds]');
     if (!u || u.tagName === 'SELECT' || (u.tagName === 'INPUT')) return;
     const k = u.dataset.ds, I = U.imp;
-    if (k === 'tab') { U.tab = u.dataset.v; U.form = null; U.cerca = ''; return P.disegna(); }
+    if (k === 'tab') { U.tab = u.dataset.v; U.form = null; U.ritorno = null; if (U.tab === 'disp') U.oratore = null; U.cerca = ''; return P.disegna(); }
     if (k === 'lato') { U.lato = u.dataset.v; U.form = null; return rd(); }
     if (k === 'pmese') { U.mese = u.dataset.v; return rd(); }
+    if (k === 'dmese') { U.dmese = u.dataset.v; return rd(); }
+    if (k === 'dispOr') { U.tab = 'disp'; U.oratore = u.dataset.id; U.form = null; window.scrollTo(0, 0); return P.disegna(); }
+    if (k === 'dtutti') { U.oratore = null; return P.disegna(); }
+    if (k === 'salvaForza') return salvaScheda(true);
     if (k === 'segna') { u.disabled = true; return dopo(P.srv('ds_segna', u.dataset.id, u.dataset.c, u.dataset.v === '1', U.anno)).catch(() => { u.disabled = false; }); }
     if (k === 'anno') { U.anno += Number(u.dataset.v); U.d = null; U.form = null; return P.disegna(); }
     if (k === 'filtro') { U.filtro = u.dataset.v; return rd(); }
     if (k === 'apri') {
       if (!scrive()) return;
       const x = u.dataset.id ? U.d.discorsi.find((y) => y.id === u.dataset.id) : null;
-      U.form = x ? JSON.parse(JSON.stringify(x)) : nuovoRec(u.dataset.tipo, u.dataset.data);
+      U.form = x ? JSON.parse(JSON.stringify(x)) : nuovoRec(u.dataset.tipo, u.dataset.data, u.dataset.oratore);
       if (x && x.tipo === 'visita') U.form.oratore = x.nome;
-      if (U.tab === 'pano') { U.tab = 'cal'; U.lato = x ? x.tipo : (u.dataset.tipo || 'visita'); } // la scheda si apre nel calendario
+      U.ritorno = U.tab === 'disp' ? 'disp' : null; // dopo il salvataggio si torna alla disponibilità
+      if (U.tab === 'pano' || U.tab === 'disp') { U.tab = 'cal'; U.lato = x ? x.tipo : (u.dataset.tipo || 'visita'); } // la scheda si apre nel calendario
       if (U.tab !== 'nuovo') window.scrollTo(0, 0);
       return U.tab === 'nuovo' ? rd() : P.disegna();
     }
     if (k === 'nuovo') { U.form = nuovoRec(u.dataset.tipo); return rd(); }
-    if (k === 'chiudi') { U.form = null; return rd(); }
+    if (k === 'chiudi') { U.form = null; if (U.ritorno) { U.tab = U.ritorno; U.ritorno = null; return P.disegna(); } return rd(); }
     if (k === 'salva') return salvaScheda();
     if (k === 'elimina') {
       if (!U.form || !U.form.id || !confirm('Elimino questo appuntamento? Se l\'oratore non viene più puoi anche segnarlo «Annullato».')) return;
@@ -663,6 +782,7 @@
       const q = u.dataset.q, d = {};
       if (q === 'cong') d.congregazioni = I.cong;
       if (q === 'campi') d.campi = I.campi;
+      if (q === 'fino') d.calFino = I.calFino;
       if (q === 'contatti') { d.contatti = {}; U.d.oratori.forEach((o) => { const c = I.contatti[o.id]; if (c) d.contatti[o.id] = c; }); }
       if (q === 'pr') d.promemoria = { giorni: String(I.pr.giorni).split(/[,; ]+/).map(Number).filter(Boolean), riconferma: Number(I.pr.riconferma) || 0, ora: I.pr.ora, testo: I.pr.testo };
       u.disabled = true;
@@ -718,6 +838,7 @@
     if (t.dataset.icf != null) { const c = I.campi[Number(t.dataset.icf)]; c[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.k === 'tipo') rd(); return; }
     if (t.dataset.io != null) { const o = U.d.oratori.find((x) => x.id === t.dataset.io); const c = I.contatti[t.dataset.io] = I.contatti[t.dataset.io] || { email: o.email, consenso: o.consenso }; c[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value.trim(); return; }
     if (t.dataset.ip != null) { I.pr[t.dataset.ip] = t.value; return; }
+    if (t.hasAttribute('data-icf-fino')) { I.calFino = t.value; return; }
     if (t.dataset.map != null) { I.map[Number(t.dataset.map)] = t.value; return rd(); }
     if (t.matches('[data-ds-tipo]')) { I.tipo = t.value; if (I.righe) rd(); return; }
   });
