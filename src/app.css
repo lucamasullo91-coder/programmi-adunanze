@@ -77,7 +77,14 @@ html, body { margin: 0; background: var(--pa-bg); color: var(--pa-ink); font-fam
 .pa-op.on { outline: 2px solid var(--pa-acc); }
 .pa-op.no { color: var(--pa-muted); }
 .pa-op i { font-style: normal; font-size: 12px; color: var(--pa-muted); }
+.pa-op.assente { color: #a8432b; cursor: not-allowed; opacity: 1; }
+.pa-op.assente:hover { background: none; }
+.pa-op.assente span { text-decoration: line-through; }
+.pa-op.assente i { color: #a8432b; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.pa-sug b.rosso { color: #a8432b; }
 .pa-altri { border: 1px dashed var(--pa-line); background: none; border-radius: 8px; min-height: 40px; cursor: pointer; font: inherit; font-size: 14px; color: var(--pa-acc); font-weight: 600; }
 .pa-avviso { display: grid; gap: 8px; margin: 0; background: #fdf1dc; border: 1px solid #e0b35a; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
 .pa-avviso .pa-btn { justify-self: start; }
 .pa-avviso .pa-err { color: #a8432b; font-size: 13px; }
+.pa-avviso.rosso { background: #fbeae6; border-color: #d98b78; }
+.pa-avviso.rosso .pa-link { justify-self: start; text-align: left; color: #a8432b; }
