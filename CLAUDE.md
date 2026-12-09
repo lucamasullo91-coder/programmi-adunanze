@@ -100,13 +100,16 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   In bacheca va la versione pubblicata.
 
 ### Bacheca · I miei impegni
-- In ordine di data, divisi per settimana (lunedì–domenica). Ogni impegno: fascia con il giorno per intero in maiuscolo
-  (e l'orario) nel colore della sezione, scritta bianca, ruolo in sovrimpressione a destra; sotto un riquadro più tenue
-  con la descrizione completa. Nomi come nei programmi (nome e cognome).
-- La scheda dice cosa fa chi la legge, senza i nomi degli altri (eccetto l'assistente/studente della stessa parte e il compagno
-  di postazione): sottotitolo in maiuscolo (reparto, tipo di adunanza…) e frase «Sei in programma…» (al mixer, come conduttore…).
-  Parti: «Sei in programma per la sezione X (come studente/assistente)» e sotto la parte come sulla guida (numero, titolo nel
-  colore della sezione, minuti, ambito, riferimento, tema), poi «Alle HH:MM» (orario della parte). Nella fascia l'orario dell'adunanza.
+- **Agenda** (`bachecaAgenda`): tutto il pubblicato dal mese in corso a due mesi avanti, senza scegliere il mese (il menu del mese
+  vale solo per la biblioteca dei programmi). In cima **Prossimo impegno** (riquadro grande nel colore della sezione, icona, «tra N giorni»),
+  poi **I miei discorsi** (solo nostri oratori: tutti i discorsi futuri, anche tra molti mesi, da Appuntamenti discorsi pubblici, con
+  stato confermato / da confermare), poi le settimane (Questa settimana, Prossima settimana, Settimana dal … al …).
+  Gli impegni passati vanno in fondo, chiusi («Impegni passati (N)»).
+- Ogni riga: a sinistra il quadrato della data (SAB / 12 / DIC) nel colore della sezione; a destra icona e intestazione in maiuscolo
+  (sezione · orario), in grande cosa fai («Al PC», «Piazza Vittoria», titolo della parte), sotto i dettagli. Icone dall'archivio
+  `src/icone.ts` (stile pubblicazioni). Opera pubblica: il compagno con le iniziali in un cerchietto.
+- La riga dice cosa fa chi la legge, senza i nomi degli altri (eccetto l'assistente/studente della stessa parte e il compagno
+  di postazione). Nomi come nei programmi (nome e cognome).
 - Colori: Comitive Efficaci.
   Discorso pubblico fuori viola #521F46, Audio/Video viola, Uscieri grigio, Letteratura e territori Efficaci, Pulizie azzurro #2E75B5, Espositori #2F7F8C.
 - Prima di aggiungere un nuovo tipo di impegno Luca ne decide l'aspetto.
