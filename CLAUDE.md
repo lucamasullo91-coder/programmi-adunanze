@@ -189,6 +189,13 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 - Letteratura e territori nel colore di Efficaci nel ministero, due riquadri grandi con icona (libro, cartina).
 
 ### Espositori (OEM)
+- **Prepara PDF** (come gli altri programmi: fogli A4 di misura fissa → `portale/pdf.js`, poi Invia… / Scarica; uguale da telefono e PC):
+  pagina 1 intestazione, postazioni e 1ª settimana; poi due settimane per pagina (2ª+3ª, 4ª+5ª), rimpicciolite se serve ma mai separate.
+  L'allestimento dei carrelli resta a parte (scheda Carrelli → Prepara PDF, una pagina per zona con «Guarda il video» toccabile).
+  «Tutti i personali» (solo chi compila): un PDF per fratello con i suoi turni evidenziati, da inviare uno dopo l'altro.
+- I link `a[href]` dentro un foglio restano toccabili nel PDF del portale (`linkDi` in `pdf.ts`, annotazioni in `pdfDaJpeg`).
+- Le regole per schermi stretti (`@media max-width`) della pagina espositori non valgono dentro `.export` (`:not(.export *)`):
+  altrimenti il PDF fatto dal telefono esce con l'impaginazione del telefono.
 - Regolamento completo: documento «Turnazione espositori OEM — regolamento». Al centro c'è l'equità; la priorità ai pionieri regolari è subordinata all'equità.
 
 ## 5. Casi limite da provare sempre

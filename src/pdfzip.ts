@@ -28,7 +28,9 @@ export function jpegDaDataUrl(url: string): { dati: Uint8Array; w: number; h: nu
 }
 
 /** A4 PDF, one image per page, full width from the top. */
-export function pdfDaJpeg(pagine: { dati: Uint8Array; w: number; h: number }[], titolo = "", formato?: { w: number; h: number }): Uint8Array {
+/** A link on a page: position and size as fractions (0–1) of the page image, and the address it opens. */
+export type LinkPdf = { x: number; y: number; w: number; h: number; url: string };
+export function pdfDaJpeg(pagine: { dati: Uint8Array; w: number; h: number; link?: LinkPdf[] }[], titolo = "", formato?: { w: number; h: number }): Uint8Array {
   const W = formato?.w ?? 595.28, H = formato?.h ?? 841.89;
   const parti: Uint8Array[] = [];
   const offset: number[] = [];
@@ -38,6 +40,9 @@ export function pdfDaJpeg(pagine: { dati: Uint8Array; w: number; h: number }[], 
   add("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
   const kids = pagine.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
   const nInfo = 3 + pagine.length * 3;
+  // touchable links (e.g. «Guarda il video»): one annotation object each, numbered after the Info object
+  let nAnn = nInfo + 1;
+  const annot: string[] = [];
   obj(1, [`<< /Type /Catalog /Pages 2 0 R >>`]);
   obj(2, [`<< /Type /Pages /Kids [${kids}] /Count ${pagine.length} >>`]);
   pagine.forEach((p, i) => {
@@ -46,14 +51,23 @@ export function pdfDaJpeg(pagine: { dati: Uint8Array; w: number; h: number }[], 
     const pw = (ph * p.w) / p.h;
     const x = (W - pw) / 2;
     const cs = `q ${pw.toFixed(2)} 0 0 ${ph.toFixed(2)} ${x.toFixed(2)} ${(H - ph).toFixed(2)} cm /Im0 Do Q`;
-    obj(n, [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${n + 1} 0 R >> >> /Contents ${n + 2} 0 R >>`]);
+    const refs: string[] = [];
+    for (const l of p.link ?? []) {
+      if (!/^https?:\/\//i.test(l.url)) continue;
+      const x1 = x + l.x * pw, y2 = H - l.y * ph, x2 = x1 + l.w * pw, y1 = y2 - l.h * ph;
+      const url = l.url.replace(/[\\()]/g, (c) => "\\" + c);
+      annot.push(`<< /Type /Annot /Subtype /Link /Rect [${x1.toFixed(2)} ${y1.toFixed(2)} ${x2.toFixed(2)} ${y2.toFixed(2)}] /Border [0 0 0] /A << /S /URI /URI (${url}) >> >>`);
+      refs.push(`${nAnn++} 0 R`);
+    }
+    obj(n, [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${n + 1} 0 R >> >> /Contents ${n + 2} 0 R${refs.length ? ` /Annots [${refs.join(" ")}]` : ""} >>`]);
     obj(n + 1, [`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.dati.length} >>\nstream\n`, p.dati, "\nendstream"]);
     obj(n + 2, [`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`]);
   });
   const t = titolo.replace(/[()\\]/g, "");
   obj(nInfo, [`<< /Title (${t}) /Producer (Congregation Manager) >>`]);
+  annot.forEach((a, i) => obj(nInfo + 1 + i, [a]));
   const xref = pos;
-  const n = nInfo + 1;
+  const n = nInfo + 1 + annot.length;
   add(`xref\n0 ${n}\n0000000000 65535 f \n`);
   for (let i = 1; i < n; i++) add(`${String(offset[i]).padStart(10, "0")} 00000 n \n`);
   add(`trailer\n<< /Size ${n} /Root 1 0 R /Info ${nInfo} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);

@@ -2,7 +2,7 @@
 // come nei Programmi adunanze. Niente stampa del browser: niente link a piè di pagina, stesso risultato su PC, iPad e telefono.
 // Si costruisce con: npx esbuild strumenti/portale-pdf/pdf.ts --bundle --minify --format=iife --outfile=portale/pdf.js
 import { toJpeg } from "../../src/vendor/html-to-image/index.js";
-import { jpegDaDataUrl, pdfDaJpeg, scarica, zip } from "../../src/pdfzip";
+import { jpegDaDataUrl, pdfDaJpeg, scarica, zip, type LinkPdf } from "../../src/pdfzip";
 
 const FIRA = "Fira+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400";
 let cssFont: Promise<string> | null = null;
@@ -44,10 +44,20 @@ async function foto(el: HTMLElement): Promise<string> {
   return toJpeg(el, opz);
 }
 
+/** The links inside a sheet (a[href] with http/https), as fractions of the sheet: they stay touchable in the PDF. */
+function linkDi(el: HTMLElement): LinkPdf[] {
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return [];
+  return [...el.querySelectorAll<HTMLAnchorElement>("a[href]")].filter((a) => /^https?:/i.test(a.href)).map((a) => {
+    const q = a.getBoundingClientRect();
+    return { x: (q.left - r.left) / r.width, y: (q.top - r.top) / r.height, w: q.width / r.width, h: q.height / r.height, url: a.href };
+  }).filter((l) => l.w > 0 && l.h > 0);
+}
+
 async function pdfDi(fogli: HTMLElement[], titolo: string): Promise<Uint8Array> {
-  const jpg: string[] = [];
-  for (const f of fogli) jpg.push(await foto(f));
-  return pdfDaJpeg(jpg.map(jpegDaDataUrl), titolo);
+  const pag: { dati: Uint8Array; w: number; h: number; link: LinkPdf[] }[] = [];
+  for (const f of fogli) pag.push({ ...jpegDaDataUrl(await foto(f)), link: linkDi(f) });
+  return pdfDaJpeg(pag, titolo);
 }
 
 /* ── consegna: riquadro «Invia… / Scarica», come in Congregation Manager ──
