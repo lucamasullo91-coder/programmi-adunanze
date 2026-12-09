@@ -2358,6 +2358,37 @@ function bacheca(k, mese) {
   segnaAccesso_(io);
   return bachecaPer_(io, mese);
 }
+/** Bacheca, «I miei impegni»: tutto il pubblicato dal mese in corso a due mesi avanti (senza scegliere il mese; le settimane
+ * a cavallo tra due mesi compaiono una volta sola) e, per i nostri oratori, tutti i discorsi futuri anche se lontani. */
+function bachecaAgenda(k) {
+  const io = richiedi_(k);
+  const ora = oggi_().slice(0, 7), visti = {}, impegni = [];
+  for (let m = 0; m <= 2; m++) {
+    let b = null;
+    try { b = bachecaPer_(io, meseDopo_(ora, m)); } catch (e) { b = null; }
+    if (!b) continue;
+    b.impegni.forEach((x) => {
+      if (x.tipo === 'dis') return; // i discorsi hanno la loro sezione
+      const chiave = [x.data, x.tipo, x.testo, x.titolo || '', x.ruolo || '', x.posto || ''].join('|');
+      if (visti[chiave]) return;
+      visti[chiave] = 1; impegni.push(x);
+    });
+  }
+  impegni.sort((a, b) => (a.data + (a.ora || '').padStart(5, '0') < b.data + (b.ora || '').padStart(5, '0') ? -1 : 1));
+  return { oggi: oggi_(), impegni: impegni, discorsi: discorsiFuturi_(io) };
+}
+/** Tutti i miei discorsi in uscita da oggi in poi (anche tra molti mesi), dalla sezione Appuntamenti discorsi pubblici. */
+function discorsiFuturi_(io) {
+  const oggi = oggi_();
+  let lista = [];
+  try { lista = discorsi_().filter((d) => d.tipo === 'uscita' && d.oratore === io.id && d.stato !== 'Annullato' && d.data >= oggi); } catch (e) { return []; }
+  const temi = dsTemi_(), imp = dsImpostazioni_(), cong = {};
+  imp.congregazioni.forEach((c) => { cong[c.nome] = c; });
+  return lista.sort((a, b) => (a.data < b.data ? -1 : 1)).map((d) => {
+    const c = cong[d.cong] || {};
+    return { data: d.data, ora: d.ora || c.ora || '', cong: d.cong || '', sala: c.sala || '', schema: d.schema || '', tema: (temi[d.schema] || {}).tema || '', confermato: d.stato === 'Confermato' };
+  });
+}
 /** La bacheca di una persona (io = { id, tutto }): la usano la pagina e gli avvisi Telegram. */
 function bachecaPer_(io, mese) {
   mese = /^\d{4}-\d{2}$/.test(mese || '') ? mese : oggi_().slice(0, 7);
