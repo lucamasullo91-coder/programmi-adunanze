@@ -163,10 +163,6 @@ body.editing .tip{display:block;width:100%;order:8}
 .export .foglio .pgm.car{padding:0}
 .export .foglio>.pgm-foot{margin-top:8px}
 .export .fg-c>.pgm>.mwk:first-child h2{margin-top:0}
-.alle .alle-v{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
-.alle .alle-v .vid{font-size:15px;padding:8px 14px;border-radius:10px;gap:10px}
-.alle .alle-v .vid i{width:26px;height:26px}.alle .alle-v .vid i:after{left:10px;top:7px;border-left-width:9px;border-top-width:6px;border-bottom-width:6px}
-.alle .alle-v small{display:block;font-size:10.5px;color:var(--slate);margin-top:2px}
 
 /* ---------- carrelli ---------- */
 .tabs{display:flex;gap:4px;width:100%;background:var(--neu);border-radius:6px;padding:3px}
@@ -630,8 +626,8 @@ body.editing .car [data-edit]:hover{box-shadow:0 0 0 2px var(--gold)}
 
   /* ---------- PDF A4 ---------- */
   /* «Prepara PDF» come negli altri programmi del portale: fogli A4 di misura fissa (pdf.js del portale) e poi Invia… / Scarica.
-   * Pagina 1: intestazione, postazioni e 1ª settimana; poi due settimane per pagina; in fondo una pagina di carrelli per sala,
-   * con «Guarda il video» toccabile. Se la 4ª settimana resta da sola, sotto va il riquadro «Allestimento del mese». */
+   * Pagina 1: intestazione, postazioni e 1ª settimana; poi due settimane per pagina (2ª+3ª, 4ª+5ª).
+   * I carrelli restano a parte: nella scheda Carrelli «Prepara PDF» fa la pagina della zona scelta, con «Guarda il video» toccabile. */
   var A4 = { in: 750 };
   function pdfPronto() {
     if (window.PdfPortale) return Promise.resolve();
@@ -641,16 +637,6 @@ body.editing .car [data-edit]:hover{box-shadow:0 0 0 2px var(--gold)}
     return fetch(base + "pdf.js?v=" + Date.now()).then(function (r) { if (!r.ok) throw new Error("GitHub " + r.status); return r.text(); })
       .then(function (t) { var sc = document.createElement("script"); sc.textContent = t; document.head.appendChild(sc); if (!window.PdfPortale) throw new Error("PDF non disponibile"); });
   }
-  /** I video dei carrelli del mese (tutte le zone), senza doppioni. */
-  function videoDelMese() {
-    var out = [], visti = {};
-    SALE.forEach(function (z) {
-      var A = S.car[z.id + "|" + cur]; if (!A) return;
-      A.carrelli.forEach(function (c) { if (c.video && !visti[c.video]) { visti[c.video] = 1; out.push({ url: c.video, titolo: c.videoTitolo || "" }); } });
-    });
-    return out;
-  }
-  function haCarrelli(z) { var A = S.car[z + "|" + cur]; return !!(A && A.carrelli.some(function (c) { return c.poster || c.posti.some(Boolean); })); }
   /** Un foglio A4: contenuto (scalato per stare nella pagina) e, se c'è, il piè di pagina. */
   function nuovoFoglio(host, html, piede) {
     var f = document.createElement("div"); f.className = "foglio";
@@ -682,7 +668,7 @@ body.editing .car [data-edit]:hover{box-shadow:0 0 0 2px var(--gold)}
     if (K < 1) { c.style.transform = "scale(" + K + ")"; c.style.marginLeft = ((A4.in - A4.in * K) / 2) + "px"; }
     return f;
   }
-  /** Tutti i fogli del programma del mese (generale, o personale se p è un nome) più i carrelli. */
+  /** Tutti i fogli del programma del mese (generale, o personale se p è un nome). L'allestimento dei carrelli ha il suo PDF a parte. */
   function fogliProgramma(host, p) {
     var sv = persona, em = editMode; persona = p || ""; editMode = false;
     var tmp = document.createElement("div"); tmp.innerHTML = sheetHTML();
@@ -691,20 +677,10 @@ body.editing .car [data-edit]:hover{box-shadow:0 0 0 2px var(--gold)}
     var piede = pgm.querySelector(":scope > .pgm-foot"), piedeH = piede ? piede.outerHTML : "";
     var gruppi = [[blk].concat(sett.slice(0, 1))];
     for (var i = 1; i < sett.length; i += 2) gruppi.push(sett.slice(i, i + 2));
-    // la 4ª settimana da sola: il riquadro «Allestimento del mese» (con i video) va sotto di lei, nello spazio libero
-    var alle = blk.querySelector(".alle"), ultimo = gruppi[gruppi.length - 1];
-    var vid = videoDelMese();
-    if (alle && vid.length) {
-      var v = document.createElement("div"); v.className = "alle-v";
-      v.innerHTML = vid.map(function (x) { return '<div><a class="vid" href="' + esc(x.url) + '" target="_blank" rel="noopener"><i></i><span>Guarda il video</span></a>' + (x.titolo ? "<small>" + esc(x.titolo) + "</small>" : "") + "</div>"; }).join("");
-      alle.appendChild(v);
-    }
-    if (alle && gruppi.length > 1 && ultimo.length === 1) { alle.parentNode.removeChild(alle); ultimo.push(alle); }
     var fogli = gruppi.map(function (g) {
       var f = nuovoFoglio(host, '<article class="pgm">' + g.map(function (el) { return el.outerHTML; }).join("") + "</article>", piedeH);
       adatta(f); return f;
     });
-    SALE.forEach(function (z) { if (haCarrelli(z.id)) fogli.push(foglioCarrelli(host, z.id)); });
     return fogli;
   }
   function nomePdf(p) { return "Programma espositori " + X.meta.mese + " " + X.meta.anno + (p ? " - " + p : ""); }
