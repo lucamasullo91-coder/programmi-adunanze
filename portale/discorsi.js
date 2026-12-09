@@ -708,7 +708,9 @@
       rd();
     }).catch((e) => {
       // un altro discorso nello stesso fine settimana o un'assenza dichiarata: si può salvare lo stesso
-      if (/^FORZA\|/.test(e.message)) { U.form = Object.assign(leggiScheda(), { avviso: e.message.slice(6) }); return rd(); }
+      // Apps Script può aggiungere davanti «Error: » o «Exception: »: si cerca il segno dovunque sia
+      const m = /FORZA\|([\s\S]*)$/.exec(String(e.message || ''));
+      if (m) { U.form = Object.assign(leggiScheda(), { avviso: m[1] }); return rd(); }
       P.toast(e.message, true);
     });
   }
