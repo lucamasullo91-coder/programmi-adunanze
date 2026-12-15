@@ -9,7 +9,15 @@ import { COLORE_AV } from "./programma";
 export type NomeWA = { v: string; nome?: string; cognome?: string } | null;
 export type AdWA = { tipo: "INFRA" | "FINE"; data: string; ora: string; av?: [string, NomeWA][]; usc?: [string, NomeWA][]; let?: [string, NomeWA][] };
 export type PulWA = { gruppo: string; coord: NomeWA; ref: NomeWA; generale: { gruppo: string; data?: string; coord: NomeWA; ref: NomeWA } | null };
-export type SettWA = { lunedi: string; al: string; adunanze: AdWA[]; pul?: PulWA; pubblicato?: string; quando?: string; colori?: { infra?: string; fine?: string } };
+/** The cleaning of one service group in one week (for the group images A and C). */
+export type PulG = {
+  gruppo: string;
+  adunanze: { tipo: "INFRA" | "FINE"; data: string; ora: string }[];
+  coord: NomeWA;
+  ref: NomeWA;
+  generale: { data: string; ora: string; coord: NomeWA; ref: NomeWA } | null;
+};
+export type SettWA = { lunedi: string; al: string; adunanze: AdWA[]; pul?: PulWA; pulG?: PulG[]; pubblicato?: string; quando?: string; colori?: { infra?: string; fine?: string } };
 export type Vede = {
   comp: string | null;
   pres: boolean;
@@ -17,11 +25,13 @@ export type Vede = {
   presT?: { INFRA: boolean; FINE: boolean };
   prove: { INFRA: boolean; FINE: boolean };
   rep: Record<Rep, boolean>;
+  /** Groups whose cleaning images this person sees ("*" = all); old servers send nothing. */
+  grp?: string[];
   luca: boolean;
 };
 export const vedePres = (v: Pick<Vede, "pres" | "presT">, t: "INFRA" | "FINE") => (v.presT ? v.presT[t] : v.pres);
 export type Rep = "av" | "usc" | "let" | "pul";
-export type ConfRep = { firma: string; quando: string; il: string; da: string; png: Record<string, string> };
+export type ConfRep = { firma: string; quando: string; il: string; da: string; png: Record<string, string>; testi?: Record<string, string> };
 
 export const REPARTI: [Rep, string, string][] = [
   ["av", "Audio/Video", COLORE_AV],
