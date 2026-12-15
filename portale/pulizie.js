@@ -124,7 +124,7 @@
       '<p class="rp-aiuto">Una riga per settimana, da settembre ad agosto. Ogni cambio si salva da solo e vale anche per la Turnazione reparti, i fogli, la bacheca e le immagini WhatsApp. Per lo storico puoi scrivere il nome che il gruppo aveva allora e, con «Scrivo io il nome…», anche chi oggi non è più in anagrafica.</p>';
     if (U.foglio) return h + '<div class="rp-bar"><button class="btn" data-pu="pdf" style="background:#A86F00;border-color:#A86F00">Prepara PDF</button></div><div class="rp-anteprima pu4"><div class="pgm-fit" id="puFit"><div class="pgm-scale" id="puScale">' + P.fogli.pulizie(D) + '</div></div></div>';
     let mp = -1;
-    h += '<div class="pu-lay"><div class="pu-wrap"><table class="pu-t"><thead><tr><th>Mese</th><th>Sett.</th><th>Dal – al</th><th>Pulizia post adunanze</th><th>Coordinatore</th><th>Referente</th><th>Pulizia generale</th><th>Data</th><th>Coord. generale</th><th>Ref. generale</th><th>Note</th></tr></thead><tbody>';
+    h += '<div class="pu-lay"><div class="pu-wrap"><table class="pu-t"><thead><tr><th>Mese</th><th>Sett.</th><th>Dal – al</th><th>Pulizia post adunanze</th><th>Coordinatore</th><th>Referente</th><th>Pulizia generale</th><th>Data</th><th>Ora</th><th>Coord. generale</th><th>Ref. generale</th><th>Note</th></tr></thead><tbody>';
     D.settimane.forEach((w) => {
       const l = w.lunedi, m = +l.slice(5, 7) - 1, nuovo = m !== mp; mp = m;
       const n = D.settimane.filter((x) => +x.lunedi.slice(5, 7) - 1 === m && x.lunedi <= l).length;
@@ -134,6 +134,7 @@
         '<td data-l="Coordinatore">' + selPersona(l, 'c', e.c, 'coord') + avviso(l, e.c) + '</td><td data-l="Referente">' + selPersona(l, 'r', e.r, 'ref') + avviso(l, e.r) + '</td>' +
         '<td data-l="Pulizia generale · gruppo" class="g2"><input list="puGruppi" data-pu="f" data-l="' + l + '" data-c="gg" value="' + esc(e.gg || '') + '" placeholder="—"></td>' +
         '<td data-l="Data"><input type="date" min="' + l + '" max="' + w.al + '" data-pu="f" data-l="' + l + '" data-c="gd" value="' + esc(e.gd || '') + '"></td>' +
+        '<td data-l="Ora"><input type="time" data-pu="f" data-l="' + l + '" data-c="go" value="' + esc(e.go || '') + '" title="Vuoto = orario da comunicare"></td>' +
         '<td data-l="Coord. generale">' + selPersona(l, 'gc', e.gc, 'coord') + '</td><td data-l="Ref. generale">' + selPersona(l, 'gr', e.gr, 'ref') + '</td>' +
         '<td data-l="Note" class="nota"><input data-pu="f" data-l="' + l + '" data-c="n" value="' + esc(e.n || '') + '" placeholder=""></td></tr>';
     });
