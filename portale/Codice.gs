@@ -1995,8 +1995,19 @@ function avvisoPulizie_(p, oggi, invia, foto) {
     });
     if (e.gg || e.gd) t += '\n\n🧽 Pulizia generale' + (e.gd ? ' · ' + giornoIt_(e.gd) : '') + '\nGruppo: ' + String(e.gg || '—').toUpperCase() + '\nCoordinatore: ' + nomePul_(e.gc) + '\nReferente: ' + nomePul_(e.gr);
     invia(t);
-    const png = ((confermeRepartiWA_()[oggi] || {}).png) || {};
+    const conf = confermeRepartiWA_()[oggi] || {}, png = conf.png || {}, testi = conf.testi || {};
     if (png.pul) foto(png.pul, 'Pulizie · settimana dal ' + giornoIt_(oggi).replace(/^lunedì /, ''));
+    // le immagini per il gruppo di servizio (A completa, C compatta con la didascalia), se di turno c'è il gruppo di Luca
+    const io = persone_().find((x) => x.id === p.getProperty('IO_ID'));
+    const mio = io && io.gruppo ? io.gruppo : '';
+    const uguale = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+    if (mio && (uguale(e.g, mio) || uguale(e.gg, mio) || (!e.gg && (e.gd || e.gc || e.gr) && uguale(e.g, mio)))) {
+      const g = Object.keys(png).map((x) => /^pul([AC])\|(.+)$/.exec(x)).filter((m) => m && uguale(m[2], mio));
+      const a = g.find((m) => m[1] === 'A'), c = g.find((m) => m[1] === 'C');
+      if (a) foto(png[a[0]], 'Per il gruppo ' + mio + ' · immagine completa');
+      if (c) foto(png[c[0]], testi[c[0]] || 'Per il gruppo ' + mio + ' · immagine compatta');
+      if (!a && !c) invia('⚠️ Le immagini per il gruppo ' + mio + ' non sono ancora pronte: apri «Pronto per WhatsApp» nel portale e riprova.');
+    }
   }
   p.setProperty(key, '1');
 }
@@ -2802,6 +2813,16 @@ function puoPulizie_(io) {
   const p = persone_().find((x) => x.id === io.id);
   return !!p && eCoordinatore_(ruoliReparto_(p)['Pulizie']);
 }
+/** I gruppi di cui vede le immagini delle pulizie per il gruppo di servizio: Luca e il reparto Pulizie tutti ("*"),
+ *  sorvegliante (SGS/SDG) e assistente (ASS) solo il proprio gruppo. */
+function gruppiPulizieVisibili_(io) {
+  if (io.tutto) return ['*'];
+  const p = persone_().find((x) => x.id === io.id);
+  if (!p) return [];
+  if (rkReparto_(ruoliReparto_(p)['Pulizie'] || '')) return ['*'];
+  const rg = String(p.riga[C.ruolo - 1] || '');
+  return (rg === 'SGS' || rg === 'SDG' || rg === 'ASS') && p.gruppo ? [p.gruppo] : [];
+}
 function waVede_(io) {
   let comp = null; try { comp = ruoloProgrammi_(io); } catch (e) { /* non compila */ }
   const tutto = !!io.tutto, ch = chiaviRuoli_(io);
@@ -2811,9 +2832,26 @@ function waVede_(io) {
   // chi compila un'adunanza vede sempre le sue immagini: le deve confermare
   return { comp: comp, pres: presT.INFRA || presT.FINE || !!comp, presT: presT,
     prove: { INFRA: v('wa:prove:INFRA') || comp === 'inf' || comp === 'tutto', FINE: v('wa:prove:FINE') || comp === 'fs' || comp === 'tutto' },
-    rep: rep, luca: tutto };
+    rep: rep, grp: gruppiPulizieVisibili_(io), luca: tutto };
 }
-function waQualcosa_(v) { return v.pres || v.prove.INFRA || v.prove.FINE || Object.keys(v.rep).some((k) => v.rep[k]); }
+function waQualcosa_(v) { return v.pres || v.prove.INFRA || v.prove.FINE || Object.keys(v.rep).some((k) => v.rep[k]) || !!(v.grp && v.grp.length); }
+/** Le pulizie di una settimana per ogni gruppo di servizio di turno (immagini A e C per il gruppo). Dal programma pulizie
+ *  pubblicato, altrimenti da quello in preparazione (come il messaggio Telegram del lunedì). */
+function pulizieGruppiWA_(lunedi, ads, grp, nome) {
+  const e = puliziaSettimana_(lunedi, true) || puliziaSettimana_(lunedi, false);
+  if (!e || !grp || !grp.length) return [];
+  const tutti = grp.indexOf('*') >= 0, uguale = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+  const ad = ads.map((a) => ({ tipo: a.tipo, data: a.data, ora: a.ora || '' })).sort((a, b) => (a.data < b.data ? -1 : 1));
+  const genDi = e.gg || (e.gd || e.gc || e.gr ? e.g : ''); // pulizia generale senza gruppo = la fa il gruppo della settimana
+  const out = [];
+  [e.g, genDi].filter((g, i, a) => g && a.findIndex((x) => uguale(x, g)) === i).forEach((g) => {
+    if (!tutti && !grp.some((x) => uguale(x, g))) return;
+    const dopo = uguale(e.g, g);
+    out.push({ gruppo: g, adunanze: dopo ? ad : [], coord: dopo ? nome(e.c) : null, ref: dopo ? nome(e.r) : null,
+      generale: uguale(genDi, g) ? { data: e.gd || '', ora: e.go || '', coord: nome(e.gc), ref: nome(e.gr) } : null });
+  });
+  return out;
+}
 /** Le turnazioni pubblicate, settimana per settimana, con i nomi interi (per le immagini). */
 function repartiWA_(vede) {
   const cal = leggiImpostazione_('calendario', CALENDARIO_BASE_);
@@ -2849,7 +2887,13 @@ function repartiWA_(vede) {
           generale: e.gg || e.gd || e.gc || e.gr ? { gruppo: e.gg || '', data: e.gd || '', coord: nome(e.gc), ref: nome(e.gr) } : null };
         if (!s.adunanze.length) s.quando = ads.filter((a) => a.settimana_id === w.lunedi && !a.nessuna).map((a) => a.data + ' ' + (a.ora || '19:30')).sort()[0] || '';
       }
-      if (s.adunanze.length || s.pul) out[w.lunedi] = s;
+      const adW = ads.filter((a) => a.settimana_id === w.lunedi && !a.nessuna);
+      const pg = pulizieGruppiWA_(w.lunedi, adW, vede.grp, nome);
+      if (pg.length) {
+        s.pulG = pg;
+        if (!s.adunanze.length && !s.quando) s.quando = adW.map((a) => a.data + ' ' + (a.ora || '19:30')).sort()[0] || '';
+      }
+      if (s.adunanze.length || s.pul || s.pulG) out[w.lunedi] = s;
     });
   });
   return out;
@@ -2874,7 +2918,7 @@ function wa_stato(k) {
 function wa_confermaReparti(k, lunedi, rec) {
   const io = richiedi_(k, true);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(lunedi))) throw new Error('Settimana non valida');
-  scriviImpostazione_('wa:reparti:' + lunedi, { firma: String(rec.firma || ''), quando: String(rec.quando || ''), il: new Date().toISOString(), da: io.nome, png: rec.png || {} });
+  scriviImpostazione_('wa:reparti:' + lunedi, { firma: String(rec.firma || ''), quando: String(rec.quando || ''), il: new Date().toISOString(), da: io.nome, png: rec.png || {}, testi: rec.testi || {} });
   registroUnaVolta_(io, 'whatsapp', 'immagini dei reparti generate');
   return true;
 }
@@ -3034,6 +3078,7 @@ function salvaPulizia(k, anno, lunedi, riga) {
   ['g', 'gg'].forEach((x) => { if (riga && String(riga[x] || '').trim()) pulita[x] = String(riga[x]).trim().slice(0, 40); });
   ['c', 'r', 'gc', 'gr', 'cI', 'rI', 'cF', 'rF'].forEach((x) => { const v = String((riga && riga[x]) || '').trim(); if (v) pulita[x] = v.indexOf('txt:') === 0 ? 'txt:' + v.slice(4).trim().slice(0, 60) : v; });
   if (riga && /^\d{4}-\d{2}-\d{2}$/.test(riga.gd || '')) pulita.gd = riga.gd;
+  if (riga && /^\d{1,2}:\d{2}$/.test(String(riga.go || '').trim())) pulita.go = String(riga.go).trim().padStart(5, '0');
   if (riga && String(riga.n || '').trim()) pulita.n = String(riga.n).trim().slice(0, 120);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -3836,11 +3881,13 @@ function proclamatori_() { return persone_().filter((p) => p.servizio !== 'S'); 
 function pa_abilita(k, id, abil) {
   const col = colonneAbil_().find((x) => x.chiave === String(abil || ''));
   if (!col) throw new Error('Questa parte non ha una colonna di abilitazione in anagrafica.');
-  const esito = salva(k, [{ c: col.c, id: String(id), v: true }]);
+  const esito = salva(k, [{ c: col.c, id: String(id), valore: true }]);
   if (esito && esito.errori && esito.errori.length) throw new Error(esito.errori.join(' '));
   dimentica_(FOGLIO);
   const p = persone_().find((x) => x.id === String(id));
-  return p ? abilPersona_(p) : [];
+  const ab = p ? abilPersona_(p) : [];
+  if (ab.indexOf(String(abil)) < 0) throw new Error('Abilitazione non salvata in anagrafica. Riprova o avvisa Luca.');
+  return ab;
 }
 
 /* ── Anagrafica: elenchi a tendina ed eliminazione ── */
