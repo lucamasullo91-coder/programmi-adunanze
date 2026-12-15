@@ -3836,11 +3836,13 @@ function proclamatori_() { return persone_().filter((p) => p.servizio !== 'S'); 
 function pa_abilita(k, id, abil) {
   const col = colonneAbil_().find((x) => x.chiave === String(abil || ''));
   if (!col) throw new Error('Questa parte non ha una colonna di abilitazione in anagrafica.');
-  const esito = salva(k, [{ c: col.c, id: String(id), v: true }]);
+  const esito = salva(k, [{ c: col.c, id: String(id), valore: true }]);
   if (esito && esito.errori && esito.errori.length) throw new Error(esito.errori.join(' '));
   dimentica_(FOGLIO);
   const p = persone_().find((x) => x.id === String(id));
-  return p ? abilPersona_(p) : [];
+  const ab = p ? abilPersona_(p) : [];
+  if (ab.indexOf(String(abil)) < 0) throw new Error('Abilitazione non salvata in anagrafica. Riprova o avvisa Luca.');
+  return ab;
 }
 
 /* ── Anagrafica: elenchi a tendina ed eliminazione ── */
