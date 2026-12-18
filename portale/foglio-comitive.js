@@ -360,7 +360,7 @@
         const base = parseFloat(getComputedStyle(el).fontSize);
         for (let k = 0.96; k >= 0.72 && el.scrollWidth > el.clientWidth + 0.5; k -= 0.04) el.style.fontSize = base * k + 'px';
       });
-      root.querySelectorAll('.sc .nm, .dform .r .n, .c27 .cc .nm, .c27 .cc .grp, .c27 .cc .gs').forEach((el) => {
+      root.querySelectorAll('.sc .nm, .dform .r .n, .c27 .cc .nm, .c27 .cc .grp, .c27 .cc .gs, .c27 .mio .gq, .c27 .mio .lq').forEach((el) => {
         el.style.fontSize = '';
         const dentro = [...el.querySelectorAll('.fn,.ln')], parti = dentro.length ? dentro : [el];
         parti.forEach((t) => { t.style.fontSize = ''; });

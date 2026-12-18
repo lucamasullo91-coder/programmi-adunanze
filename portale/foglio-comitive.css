@@ -558,7 +558,7 @@
 .cm4 .pgm.c27 .mio .x{min-width:0}
 .cm4 .pgm.c27 .mio .x .o{display:block;font-size:15px;font-weight:800;line-height:1;color:var(--ink2)}
 .cm4 .pgm.c27 .mio .x span{display:block;font-size:8.8px;color:var(--slate);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cm4 .pgm.c27 .mio .x .gq{font-weight:800;font-size:9px;letter-spacing:.03em;margin-top:2px;color:var(--gold27)}
+.cm4 .pgm.c27 .mio .x .gq{font-weight:800;font-size:8.4px;letter-spacing:0;margin-top:2px;color:var(--gold27);text-overflow:clip}
 .cm4 .pgm.c27 .mio .mt.g .x .gq{color:var(--plum27)}
 .cm4 .pgm.c27 .mio .vuoto{grid-column:1/-1;font-size:11px;color:var(--slate)}
 .cm4 .pgm.c27 .pgm-foot{margin-top:auto}
