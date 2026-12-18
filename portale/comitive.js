@@ -22,6 +22,7 @@
   const nomeMese = (m) => MESI[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
   const persona = (id) => C.pers && C.pers.get(id);
   const sigla = (id) => (id ? (persona(id) || {}).sigla || '?' : '');
+  const etq = (xs) => (xs || []).map((e) => '<em class="etq" style="background:' + esc(e.sfondo) + ';color:' + esc(e.testo) + '">' + esc(e.nome) + '</em>').join('');
   const nomeIntero = (id) => { const p = persona(id); return p ? p.nome + ' ' + p.cognome : ''; };
 
   /* comitive del mese che contano (non annullate, non nascoste) */
@@ -118,6 +119,7 @@
   .cm-wk h3{margin:0;padding:8px 12px;background:var(--neu);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--slate);display:flex;gap:10px;flex-wrap:wrap}
   .cm-r{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;padding:8px 12px;border-top:1px solid #EFEDE8;align-items:center}
   @media(min-width:860px){.cm-r{grid-template-columns:200px 1fr 260px}}
+  .cm-r .q .etq{display:inline-block;margin-top:3px;font-size:10.5px}.cm-dom .cm-slot select[data-cmd=giorno]{font-weight:700}
   .cm-r .q b{display:block;color:#A86F00;font-size:14px}.cm-r .q span{font-size:12px;color:var(--slate)}
   .cm-az{display:flex;gap:6px;margin-top:4px}.cm-az .cm-ic{font-size:11.5px;padding:2px 8px}
   .cm-mod{display:grid;gap:8px;padding:10px 12px;margin:0 12px 8px;background:#FBF6EA;border:1px solid #E9D9B0;border-radius:10px}
@@ -205,13 +207,13 @@
     C.d.settimane.forEach((w, i) => {
       h += '<section class="cm-wk"><h3><b>' + (i + 1) + 'ª settimana</b><span>' + intervallo(w.lunedi) + '</span>' + (w.speciale ? '<span style="color:#521F46">' + esc(w.speciale.nome) + '</span>' : '') + '</h3>';
       w.comitive.forEach((c) => {
-        if (c.annullata) { h += '<div class="cm-r off"><div class="q"><b>' + esc(lungo(c.data)) + '</b><span>' + esc(c.ora + ' · ' + c.luogo) + '</span></div><div><i>Non si tiene' + (c.motivo ? ': ' + esc(c.motivo) : '') + '</i></div><div class="az"><button class="btn small soft" data-cm="cRipristina" data-k="' + esc(c.k) + '">Ripristina</button></div></div>'; return; }
+        if (c.annullata) { h += '<div class="cm-r off"><div class="q"><b>' + esc(lungo(c.data)) + '</b><span>' + esc([c.ora, c.luogo].filter(Boolean).join(' · ')) + '</span></div><div><i>Non si tiene' + (c.motivo ? ': ' + esc(c.motivo) : '') + '</i></div><div class="az"><button class="btn small soft" data-cm="cRipristina" data-k="' + esc(c.k) + '">Ripristina</button></div></div>'; return; }
         const off = offerte(c.k), chi = C.st.assegnati[c.k] || '', nasc = !!C.st.nascoste[c.k];
         const opz = '<option value="">—</option><optgroup label="Si sono offerti">' + off.map((id) => '<option value="' + id + '"' + (chi === id ? ' selected' : '') + '>' + esc(sigla(id)) + '  (' + (n.get(id) || 0) + ((n.get(id) || 0) === 1 ? ' offerta · ' : ' offerte · ') + (a.get(id) || 0) + ((a.get(id) || 0) === 1 ? ' assegnata)' : ' assegnate)') + '</option>').join('') + '</optgroup>' +
           '<optgroup label="Non si sono offerti">' + abil.filter((p) => off.indexOf(p.id) < 0).map((p) => '<option value="' + p.id + '"' + (chi === p.id ? ' selected' : '') + '>' + esc(p.sigla) + '</option>').join('') + '</optgroup>';
         const mot = C.motivi[c.k];
         const info = chi ? (off.indexOf(chi) < 0 ? '<small class="w">⚠ non si è offerto per questa comitiva</small>' : '<small>' + (mot ? esc(mot) + ' · ' : '') + 'quota ' + (q.get(chi) || 0).toFixed(1) + ', assegnate ' + (a.get(chi) || 0) + '</small>') : '<small' + (off.length ? '' : ' class="w"') + '>' + (off.length ? off.length + ' disponibili' : 'nessuna offerta') + '</small>';
-        h += '<div class="cm-r' + (nasc ? ' nasc' : '') + '"><div class="q"><b>' + esc(lungo(c.data)) + (c.aggiunta ? ' · in più' : '') + (c.cambiata ? ' · cambiata' : '') + '</b><span>' + esc(c.ora + ' · ' + c.luogo) + (c.cambiata && c.motivo ? ' · ' + esc(c.motivo) : '') + '</span>' +
+        h += '<div class="cm-r' + (nasc ? ' nasc' : '') + '"><div class="q"><b>' + esc(lungo(c.data)) + (c.aggiunta ? ' · in più' : '') + (c.cambiata ? ' · cambiata' : '') + '</b><span>' + esc([c.ora, c.luogo || 'luogo non indicato'].join(' · ')) + (c.cambiata && c.motivo ? ' · ' + esc(c.motivo) : '') + '</span>' + etq(c.etichette) +
           '<span class="cm-az"><button class="cm-ic" data-cm="cMod" data-k="' + esc(c.k) + '">Modifica</button>' + (c.aggiunta ? '<button class="cm-ic" data-cm="cTogli" data-k="' + esc(c.k) + '">Togli</button>' : '<button class="cm-ic" data-cm="cAnnulla" data-k="' + esc(c.k) + '">Non si tiene</button>') + '</span></div>' +
           '<div><select data-cm="chi" data-k="' + esc(c.k) + '"' + (nasc ? ' disabled' : '') + '>' + opz + '</select>' + info + '</div>' +
           '<div class="az"><input data-cm="nota" data-k="' + esc(c.k) + '" value="' + esc(C.st.note[c.k] || '') + '" placeholder="Nota (facoltativa)" style="flex:1"><label style="font-size:12px;white-space:nowrap"><input type="checkbox" data-cm="nascondi" data-k="' + esc(c.k) + '"' + (nasc ? ' checked' : '') + ' style="width:auto"> nascondi</label></div></div>';
@@ -277,24 +279,25 @@
     const d = ctxDom();
     return P.srv('salvaDomenica', d.mese, riga, !!togli).then((r) => { d.foglio.domeniche = r; if (C.pub && C.pub.pubblicato && S.vista === 'comitive') C.pub.cambiato = true; rd(); }).catch((e) => P.toast(e.message, true));
   }
+  /** Le comitive dei gruppi di una settimana: in qualsiasi giorno (di solito la domenica), una riga per comitiva. */
+  const giorniSettimana = (lun) => [0, 1, 2, 3, 4, 5, 6].map((i) => { const t = zn(lun), f = new Date(Date.UTC(t.y, t.m - 1, t.d + i)); return f.toISOString().slice(0, 10); });
+  const nellaSettimana = (w) => (r) => r.data >= w.lunedi && r.data <= w.domenica;
   function domenica(w, n, mio) {
-    const F = P.fogliCM, d = ctxDom(), ids = d.foglio.gruppi, data = w.domenica;
-    const qui = righeDom().filter((r) => r.data === data && (!mio || r.gruppi.indexOf(mio) >= 0));
-    const tutteQui = righeDom().filter((r) => r.data === data);
-    const liberi = ids.filter((g) => !tutteQui.some((r) => r.gruppi.indexOf(g) >= 0));
-    const sedi = d.sedi || [];
+    const F = P.fogliCM, d = ctxDom(), ids = d.foglio.gruppi, data = w.domenica, giorni = giorniSettimana(w.lunedi);
+    const qui = righeDom().filter(nellaSettimana(w));
+    const liberi = ids.filter((g) => !qui.some((r) => r.data === data && r.gruppi.indexOf(g) >= 0));
     const cond = (d.conduttori || []).filter((p) => p.abilitato), condIds = new Set(cond.map((p) => p.id));
     const altri = (d.foglio.fratelli || []).filter((p) => !condIds.has(p.id));
-    const vis = ((d.settimane.find((x) => x.domenica === data) || {}).comitive || []).filter((c) => c.data === data);
-    let h = '<div class="cm-dom"><p class="h">Domenica <b>' + esc(lungo(data).replace(/^Domenica /, '')) + '</b> · comitive dei gruppi</p>';
-    qui.forEach((r, i) => {
-      const id = 'r' + r.id;
-      h += '<div class="cm-slot' + (r.nascosta ? ' nasc' : '') + '">' + (tutteQui.length > 1 || r.nascosta ? '<small style="color:var(--slate);font-weight:600">' + (tutteQui.length > 1 ? (tutteQui.indexOf(r) + 1) + 'ª comitiva' : '') + (r.nascosta ? ' · nascosta dal foglio' : '') + '</small>' : '') +
-        '<div class="gr">' + (mio ? '<span class="cm-chip on">' + esc(mio) + '</span>' : ids.map((g) => '<button class="cm-chip' + (r.gruppi.indexOf(g) >= 0 ? ' on' : '') + '" data-cmd="gruppo" data-id="' + esc(r.id) + '" data-g="' + esc(g) + '">' + esc(g) + '</button>').join('')) +
+    let h = '<div class="cm-dom"><p class="h"><b>Comitive dei gruppi</b> · di solito la domenica, ma puoi scegliere qualsiasi giorno</p>';
+    qui.forEach((r) => {
+      const stessoGiorno = qui.filter((x) => x.data === r.data);
+      h += '<div class="cm-slot' + (r.nascosta ? ' nasc' : '') + '">' + (stessoGiorno.length > 1 || r.nascosta ? '<small style="color:var(--slate);font-weight:600">' + (stessoGiorno.length > 1 ? (stessoGiorno.indexOf(r) + 1) + 'ª comitiva del giorno' : '') + (r.nascosta ? ' · nascosta dal foglio' : '') + '</small>' : '') +
+        '<div class="gr">' + ids.map((g) => '<button class="cm-chip' + (r.gruppi.indexOf(g) >= 0 ? ' on' : '') + '" data-cmd="gruppo" data-id="' + esc(r.id) + '" data-g="' + esc(g) + '">' + esc(g) + '</button>').join('') +
         '<span class="et">' + esc(F.etichettaGruppi(r.gruppi, ids)) + '</span>' +
-        (mio ? '' : '<button class="cm-ic" data-cmd="nascondi" data-id="' + esc(r.id) + '" title="' + (r.nascosta ? 'Rimetti sul foglio' : 'Nascondi dal foglio (resta qui)') + '">' + (r.nascosta ? 'Mostra' : 'Nascondi') + '</button>') +
-        (!mio || r.gruppi.join() === mio ? '<button class="cm-ic x" data-cmd="togli" data-id="' + esc(r.id) + '" title="Togli questa comitiva">✕</button>' : '') + '</div>' +
-        '<div class="rr"><input type="time" data-cmd="ora" data-id="' + esc(r.id) + '" value="' + esc(String(r.ora).padStart(5, '0')) + '">' +
+        '<button class="cm-ic" data-cmd="nascondi" data-id="' + esc(r.id) + '" title="' + (r.nascosta ? 'Rimetti sul foglio' : 'Nascondi dal foglio (resta qui)') + '">' + (r.nascosta ? 'Mostra' : 'Nascondi') + '</button>' +
+        '<button class="cm-ic x" data-cmd="togli" data-id="' + esc(r.id) + '" title="Togli questa comitiva">✕</button></div>' +
+        '<div class="rr"><select data-cmd="giorno" data-id="' + esc(r.id) + '">' + giorni.map((g) => '<option value="' + g + '"' + (g === r.data ? ' selected' : '') + '>' + esc(lungo(g)) + '</option>').join('') + '</select>' +
+        '<input type="time" data-cmd="ora" data-id="' + esc(r.id) + '" value="' + esc(String(r.ora).padStart(5, '0')) + '">' +
         (nuovoLuogo === r.id ? '<input data-cmd="luogoNuovo" data-id="' + esc(r.id) + '" placeholder="Nome del nuovo luogo (es. Casa Ricciardi)" autofocus>' : selLuogo('data-cmd="luogo" data-id="' + esc(r.id) + '"', r.luogo)) + '</div>' +
         '<select data-cmd="cond" data-id="' + esc(r.id) + '"><option value="">— conduttore da comunicare —</option>' +
         '<optgroup label="Conduttori">' + cond.map((p) => '<option value="' + p.id + '"' + (r.conduttore === p.id ? ' selected' : '') + '>' + esc(p.cognome + ' ' + p.nome) + '</option>').join('') + '</optgroup>' +
@@ -302,18 +305,13 @@
         '<optgroup label="Altro"><option value="@scrivi"' + (!r.conduttore && r.esterno ? ' selected' : '') + '>Scrivo io il nome (es. sorvegliante di circoscrizione)…</option></optgroup></select>' +
         (!r.conduttore && (r.esterno || C.scrivi === r.id) ? '<input data-cmd="esterno" data-id="' + esc(r.id) + '" value="' + esc(r.esterno || '') + '" placeholder="Nome e cognome">' : '') + '</div>';
     });
-    if (mio) {
-      if (liberi.indexOf(mio) >= 0) h += '<div class="cm-add"><button class="btn small soft" data-cmd="crea" data-d="' + data + '" data-gs="' + esc(mio) + '">+ Comitiva del gruppo ' + esc(mio) + '</button></div>';
-    } else if (liberi.length) {
-      const coppia = F.coppiaDellaDomenica(ids, n);
-      h += '<div class="cm-add">' + (liberi.length === ids.length ? '<button class="btn small soft" data-cmd="crea" data-d="' + data + '" data-gs="' + esc(ids.join('|')) + '">+ Tutti i gruppi in Sala</button>' : '') +
-        (liberi.length === ids.length && ids.length >= 4 ? '<button class="btn small soft" data-cmd="due" data-d="' + data + '">+ Due comitive in Sala: ' + esc(ids[0] + '-' + ids[1]) + ' e ' + esc(ids[2] + '-' + ids[3]) + '</button>' : '') +
-        (ids.length > 2 && coppia.every((g) => liberi.indexOf(g) >= 0) ? '<button class="btn small soft" data-cmd="crea" data-d="' + data + '" data-gs="' + esc(coppia.join('|')) + '">+ ' + esc(F.etichettaGruppi(coppia, ids)) + '</button>' : '') +
-        '<select data-cmd="uno" data-d="' + data + '"><option value="">+ Un gruppo…</option>' + liberi.map((g) => '<option value="' + esc(g) + '">Gruppo ' + esc(g) + '</option>').join('') + '</select></div>';
-    }
-    vis.filter((c) => !c.annullata).forEach((c) => { h += '<p class="cm-vis">Comitiva della domenica ore ' + esc(c.ora) + ' (dal calendario): sul foglio va accanto al titolo «Domenica».</p>'; });
-    if (!mio && qui.length) h += '<div><button class="btn small soft" data-cmd="ripeti" data-d="' + data + '" title="Copia gruppi, orario e luogo sulle domeniche ancora vuote del mese; i conduttori li scegli tu">↻ Ripeti per il mese</button></div>';
-    if (!qui.length && !vis.length) h += '<p class="nota" style="margin:0">Nessuna comitiva inserita: sul foglio questa domenica resta vuota.</p>';
+    const coppia = F.coppiaDellaDomenica(ids, n);
+    h += '<div class="cm-add">' + (liberi.length === ids.length ? '<button class="btn small soft" data-cmd="crea" data-d="' + data + '" data-gs="' + esc(ids.join('|')) + '">+ Tutti i gruppi in Sala</button>' : '') +
+      (liberi.length === ids.length && ids.length >= 4 ? '<button class="btn small soft" data-cmd="due" data-d="' + data + '">+ Due comitive in Sala: ' + esc(ids[0] + '-' + ids[1]) + ' e ' + esc(ids[2] + '-' + ids[3]) + '</button>' : '') +
+      (ids.length > 2 && coppia.every((g) => liberi.indexOf(g) >= 0) ? '<button class="btn small soft" data-cmd="crea" data-d="' + data + '" data-gs="' + esc(coppia.join('|')) + '">+ ' + esc(F.etichettaGruppi(coppia, ids)) + '</button>' : '') +
+      '<select data-cmd="uno" data-d="' + data + '"><option value="">+ Un gruppo…</option>' + ids.map((g) => '<option value="' + esc(g) + '">Gruppo ' + esc(g) + '</option>').join('') + '</select></div>';
+    if (qui.length) h += '<div><button class="btn small soft" data-cmd="ripeti" data-d="' + w.lunedi + '" title="Copia gruppi, giorno, orario e luogo sulle settimane del mese ancora senza comitive dei gruppi; i conduttori li scegli tu">↻ Ripeti per il mese</button></div>';
+    else h += '<p class="nota" style="margin:0">Nessuna comitiva dei gruppi in questa settimana.</p>';
     return h + '</div>';
   }
   /* ── luoghi: un elenco unico (Codice.gs → luoghiComitive_), «+ Nuovo luogo…» per aggiungerne uno ── */
@@ -367,16 +365,17 @@
       return via.then(() => salvaDom(x));
     }
     if (c === 'nascondi') return salvaDom(Object.assign({}, r, { nascosta: !r.nascosta }));
-    if (c === 'togli') { if (!confirm('Tolgo questa comitiva della domenica?')) return; return salvaDom(r, true); }
+    if (c === 'togli') { if (!confirm('Tolgo questa comitiva dei gruppi?')) return; return salvaDom(r, true); }
     if (c === 'crea') return salvaDom(nuovaRiga(u.dataset.d, u.dataset.gs.split('|')));
     if (c === 'due') { const ids = ctxDom().foglio.gruppi; return salvaDom(nuovaRiga(u.dataset.d, ids.slice(0, 2), 1)).then(() => salvaDom(nuovaRiga(u.dataset.d, ids.slice(2, 4), 2))); }
     if (c === 'ripeti') {
-      const mod = righeDom().filter((y) => y.data === u.dataset.d);
-      const vuote = ctxDom().settimane.map((w) => w.domenica).filter((dd) => dd !== u.dataset.d && !righeDom().some((y) => y.data === dd));
-      if (!vuote.length) return P.toast('Nessuna domenica vuota da riempire');
+      const sett = ctxDom().settimane, w0 = sett.find((w) => w.lunedi === u.dataset.d), mod = righeDom().filter(nellaSettimana(w0));
+      const vuote = sett.filter((w) => w.lunedi !== w0.lunedi && !righeDom().some(nellaSettimana(w)));
+      if (!vuote.length) return P.toast('Nessuna settimana vuota da riempire');
+      const sposta = (data, lun) => giorniSettimana(lun)[giorniSettimana(w0.lunedi).indexOf(data)];
       let p = Promise.resolve();
-      vuote.forEach((dd) => mod.forEach((m) => { p = p.then(() => salvaDom(Object.assign(nuovaRiga(dd, m.gruppi.slice(), m.n), { ora: m.ora, luogo: m.luogo }))); }));
-      return p.then(() => P.toast('Copiata su ' + vuote.length + (vuote.length === 1 ? ' domenica' : ' domeniche')));
+      vuote.forEach((w) => mod.forEach((m) => { p = p.then(() => salvaDom(Object.assign(nuovaRiga(sposta(m.data, w.lunedi), m.gruppi.slice(), m.n), { ora: m.ora, luogo: m.luogo }))); }));
+      return p.then(() => P.toast('Copiata su ' + vuote.length + (vuote.length === 1 ? ' settimana' : ' settimane')));
     }
     return mio;
   }
@@ -396,6 +395,7 @@
     }
     if (!r) return;
     if (c === 'ora' && u.value) return salvaDom(Object.assign({}, r, { ora: u.value }));
+    if (c === 'giorno' && u.value) return salvaDom(Object.assign({}, r, { data: u.value }));
     if (c === 'luogo') { if (u.value === '@nuovo') { nuovoLuogo = r.id; return rd(); } return salvaDom(Object.assign({}, r, { luogo: u.value.trim() })); }
     if (c === 'luogoNuovo') { nuovoLuogo = null; if (!u.value.trim()) return rd(); return aggiungiLuogo(u.value).then((nome) => salvaDom(Object.assign({}, r, { luogo: nome }))).catch((e) => { P.toast(e.message, true); rd(); }); }
     if (c === 'esterno') return salvaDom(Object.assign({}, r, { esterno: u.value.trim(), conduttore: '' }));
@@ -441,10 +441,11 @@
       '<p class="rp-aiuto"><b>Prepara PDF</b> crea il file A4 del foglio che vedi: poi scegli <b>Invia…</b> (WhatsApp, senza scaricarlo) o <b>Scarica</b>. <b>Tutti i personali</b> prepara il PDF di ogni conduttore: li mandi uno dopo l\'altro con <b>Invia</b>, oppure li scarichi tutti in un file ZIP. Le comitive nascoste non compaiono; quelle annullate restano grigie con il motivo.</p>';
     const piede = (D.foglio && D.foglio.piede) || {};
     h += '<details class="cm-pan"><summary>Impostazioni del foglio · sorvegliante, assistenti e piè di pagina</summary><div class="g">' +
-      '<label>Sorvegliante del servizio<input data-cm="imp" data-v="sorvegliante" value="' + esc(imp.sorvegliante || '') + '" placeholder="es. P. Guerrazzi"></label>' +
-      '<label>Assistenti<input data-cm="imp" data-v="assistenti" value="' + esc(imp.assistenti || '') + '" placeholder="es. L. Masullo, D. Diodati"></label>' +
+      (((D.foglio || {}).servizio || {}).sorvegliante ? '<p class="nota" style="grid-column:1/-1;margin:0">Sorvegliante del servizio <b>' + esc(D.foglio.servizio.sorvegliante) + '</b>' + (D.foglio.servizio.assistenti ? ' · assistenti <b>' + esc(D.foglio.servizio.assistenti) + '</b>' : '') + ': li prendo da <b>Ruoli e gruppi</b>, si aggiornano da soli.</p>' :
+        '<label>Sorvegliante del servizio<input data-cm="imp" data-v="sorvegliante" value="' + esc(imp.sorvegliante || '') + '" placeholder="es. P. Guerrazzi"></label>' +
+        '<label>Assistenti<input data-cm="imp" data-v="assistenti" value="' + esc(imp.assistenti || '') + '" placeholder="es. L. Masullo, D. Diodati"></label>') +
       '<label>Domeniche (se non ci sono comitive dei gruppi)<input data-cm="imp" data-v="domeniche" value="' + esc(imp.domeniche || '') + '" placeholder="tutte le domeniche"></label></div>' +
-      '<p class="nota" style="margin:10px 0 0">Piè di pagina (vale per tutti i mesi). Vuoto = il testo di sempre. Puoi usare {mese}, {sorvegliante}, {assistenti}.</p>' +
+      '<p class="nota" style="margin:10px 0 0">Piè di pagina (vale per tutti i mesi). Vuoto = il testo di sempre. Puoi usare {mese}, {sorvegliante}, {assistenti}. Nel codice le 4 cifre prima del trattino finale (es. 2612-I) seguono da sole il mese del foglio; oppure scrivi {aamm}.</p>' +
       F.PARTI_PIEDE.map((x) => '<div class="pp"><span>' + x[1] + '</span><input type="text" data-cm="piede" data-v="' + x[0] + '" value="' + esc(piede[x[0]] || '') + '" placeholder="' + esc(x[2]) + '"><label style="display:flex;gap:4px;align-items:center;text-transform:none;letter-spacing:0;font-weight:500"><input type="checkbox" data-cm="piedeNo" data-v="' + x[0] + '"' + ((piede.nascosti || []).indexOf(x[0]) >= 0 ? ' checked' : '') + '> nascondi</label></div>').join('') + '</details>';
     // orario e luogo per comitiva
     const L = F.leggiLayout(imp), uscite = [];

@@ -12,7 +12,7 @@
   const SALA = '@sala';
   const MARGINI = { standard: { label: 'Standard', pad: '28px 42px 18px' }, stretti: { label: 'Stretti', pad: '18px 24px 12px' }, ampi: { label: 'Ampi', pad: '48px 64px 32px' } };
   const ZONE = [['globale', 'Tutto il foglio'], ['testata', 'Testata e orari'], ['giorni', 'Giorni e settimane'], ['nomi', 'Nomi dei conduttori'], ['orario', 'Orario e luogo'], ['note', 'Note e piè di pagina']];
-  const PARTI_PIEDE = [['titolo', 'A sinistra', 'Programma per le adunanze di servizio'], ['sotto', 'Accanto (mese)', '{mese}'], ['centro', 'Al centro', 'Sorv. del servizio {sorvegliante} · Assistenti {assistenti}'], ['codice', 'A destra (codice)', 'codice del foglio']];
+  const PARTI_PIEDE = [['titolo', 'A sinistra', 'Programma per le adunanze di servizio'], ['sotto', 'Accanto (mese)', '{mese}'], ['centro', 'Al centro', 'Sorv. del servizio {sorvegliante} · Assistenti {assistenti}'], ['codice', 'A destra (codice)', 'es. nptfsmpropgm{aamm}-I']];
   const MIN_SCALA = 0.7, MAX_SCALA = 1.5;
 
   const day = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return { y, m, d, dow: new Date(Date.UTC(y, m - 1, d)).getUTCDay() }; };
@@ -26,6 +26,8 @@
   const codice = (mese, tipo) => 'dspgm' + mese.slice(2, 4) + mese.slice(5, 7) + '-' + tipo;
   const clamp = (n) => Math.min(MAX_SCALA, Math.max(MIN_SCALA, Number.isFinite(n) ? n : 1));
 
+  /** Le etichette di una comitiva fissa (es. Zoom): riquadrino con i colori scelti nel Calendario, sotto il luogo. */
+  const etq = (xs) => (xs || []).map((e) => '<em class="etq" style="background:' + esc(e.sfondo) + ';color:' + esc(e.testo) + '">' + esc(e.nome) + '</em>').join('');
   /* ── layout (lib/layout-comitive.ts) ── */
   function leggiLayout(imp) {
     const l = imp && imp.layout;
@@ -75,9 +77,9 @@
     const pos = (g) => { const i = tutti.indexOf(g); return i < 0 ? 999 : i; };
     const per = new Map();
     slots.forEach((s) => {
-      const g = s.gruppi.slice().sort((a, b) => pos(a) - pos(b));
-      const k = g.join(',');
-      if (!per.has(k)) per.set(k, { chiave: k, gruppi: g, ora: '', luogo: '', righe: [] });
+      const g = s.gruppi.slice().sort((a, b) => pos(a) - pos(b)), dow = day(s.data).dow;
+      const k = g.join(',') + (dow ? '@' + dow : ''); // la domenica tiene la chiave di prima (regolazioni dei riquadri già salvate)
+      if (!per.has(k)) per.set(k, { chiave: k, gruppi: g, dow: dow, ora: '', luogo: '', righe: [] });
       per.get(k).righe.push({ data: s.data, ora: s.ora || '', luogo: s.luogo || '', conduttore: s.conduttore || '', esterno: s.esterno || '', visita: !!s.visita });
     });
     const piuFrequente = (xs) => { const n = new Map(); xs.filter(Boolean).forEach((x) => n.set(x, (n.get(x) || 0) + 1)); let best = '', c = 0; n.forEach((v, x) => { if (v > c) { best = x; c = v; } }); return best; };
@@ -88,7 +90,7 @@
       f.righe.forEach((r) => { r.diversa = [r.ora && r.ora !== f.ora ? 'ore ' + r.ora : '', r.luogo && r.luogo !== f.luogo ? r.luogo : ''].filter(Boolean).join(' · '); });
     });
     // in ordine alfabetico del primo gruppo (Agnello-Ciotola, Colasante, Guerrazzi-Sodano, Muto…)
-    return [...per.values()].sort((a, b) => String(a.gruppi[0]).localeCompare(String(b.gruppi[0]), 'it') || a.ora.localeCompare(b.ora));
+    return [...per.values()].sort((a, b) => String(a.gruppi[0]).localeCompare(String(b.gruppi[0]), 'it') || ((a.dow || 7) - (b.dow || 7)) || a.ora.localeCompare(b.ora));
   }
   const titoloFormazione = (gruppi, tutti) => (tutti.length > 1 && gruppi.length === tutti.length ? 'Tutti i gruppi' : gruppi.join(' - '));
   const etichettaGruppi = (ids, tutti) => {
@@ -102,7 +104,10 @@
   }
   /* ── piè di pagina (lib/piede-comitive.ts) ── */
   const visibile = (p, k) => !(p.nascosti || []).includes(k);
-  const testoPiede = (p, k, d) => { const t = p[k]; if (!t) return null; return t.replace(/\{mese\}/g, d.mese).replace(/\{sorvegliante\}/g, d.sorvegliante || '').replace(/\{assistenti\}/g, d.assistenti || '').replace(/\s{2,}/g, ' ').trim(); };
+  /** La sigla del foglio segue il mese: {aamm} diventa anno e mese (gennaio 2027 → 2701); in una sigla scritta a mano le 4 cifre
+   *  prima del trattino finale (es. «…2612-I», «…26.12-I») si aggiornano da sole, con lo stesso separatore. */
+  const siglaMese = (t, aamm) => t.replace(/\{aamm\}/g, aamm).replace(/(\d{2})([./]?)(\d{2})(?=-[A-Za-z]{1,3}$)/, (m, a, sep) => aamm.slice(0, 2) + sep + aamm.slice(2));
+  const testoPiede = (p, k, d) => { let t = p[k]; if (!t) return null; if (k === 'codice') t = siglaMese(t, d.aamm); return t.replace(/\{mese\}/g, d.mese).replace(/\{sorvegliante\}/g, d.sorvegliante || '').replace(/\{assistenti\}/g, d.assistenti || '').replace(/\s{2,}/g, ' ').trim(); };
 
   /** Dai dati del portale alla forma del foglio di CM. */
   function modello(D) {
@@ -119,7 +124,7 @@
     const settimane = D.settimane.map((w) => ({ id: w.lunedi, lunedi: w.lunedi, nota: w.speciale ? w.speciale.nome : '' }));
     const slots = (F.domeniche || []).filter((r) => !r.nascosta && (r.gruppi || []).length).map((r) => ({ chiave: r.id, data: r.data, ora: ora(r.ora), luogo: r.luogo, conduttore: r.conduttore, esterno: r.esterno, gruppi: r.gruppi, visita: false }));
     return { st, imp: st.impostazioni || {}, persone, uscite, settimane, colonne: (F.colonne || []).slice().sort((a, b) => a.giorno - b.giorno || ora(a.ora).padStart(5, '0').localeCompare(ora(b.ora).padStart(5, '0'))),
-      gruppi: F.gruppi || [], slots, piede: F.piede || {}, cong: F.cong || 'Napoli Pianura Trencia', mese: D.mese };
+      gruppi: F.gruppi || [], slots, piede: F.piede || {}, servizio: F.servizio || null, cong: F.cong || 'Napoli Pianura Trencia', mese: D.mese };
   }
   /** I fratelli che conducono almeno una comitiva del mese (per le versioni personali). */
   function conduttoriComitive(D) {
@@ -134,10 +139,15 @@
     const M = modello(D), sala = chi === SALA, io = sala ? '' : chi || '';
     const imp = M.imp, piede = M.piede;
     const nomeM = MESI[+M.mese.slice(5, 7) - 1];
-    const datiPiede = { mese: titolo(nomeM) + ' ' + M.mese.slice(0, 4), sorvegliante: imp.sorvegliante, assistenti: imp.assistenti };
+    // Sorvegliante del servizio e assistenti: da Ruoli e gruppi (una sola fonte); quelli scritti a mano nelle impostazioni solo se lì manca.
+    const sv = M.servizio || {};
+    const datiPiede = { mese: titolo(nomeM) + ' ' + M.mese.slice(0, 4), aamm: M.mese.slice(2, 4) + M.mese.slice(5, 7), sorvegliante: sv.sorvegliante || imp.sorvegliante, assistenti: sv.sorvegliante ? sv.assistenti : imp.assistenti };
     const colonne = M.colonne, gruppiIds = M.gruppi;
     const forme = formazioni(M.slots, gruppiIds);
-    const domVisita = M.uscite.filter((u) => day(u.data).dow === 0 && !u.annullata);
+    // Domenica: con una comitiva fissa della domenica nel Calendario è una colonna come le altre; altrimenti (es. visita del
+    // sorvegliante) la comitiva di congregazione va accanto al titolo della sezione dei gruppi.
+    const domCol = M.colonne.some((o) => o.giorno % 7 === 0);
+    const domVisita = domCol ? [] : M.uscite.filter((u) => day(u.data).dow === 0 && !u.annullata);
     const nW = M.settimane.length;
     const nomeDiviso = (id, esterno) => {
       if (id) { const q = M.persone.get(id); if (q) return [q.nome, q.cognome]; }
@@ -164,7 +174,7 @@
           return '<div class="mr ' + (d.dow === 0 ? 'dom' : '') + '"><div class="dq"><small>' + giornoSigla(u.data) + '</small><b>' + d.d + '</b></div><div><b>' + titolo(GIORNI[d.dow === 0 ? 7 : d.dow]) + ' ' + d.d + ' ' + MESI[d.m - 1] + '</b><span>ore ' + esc(u.ora) + (u.luogo ? ' · ' + esc(titolo(u.luogo)) : '') + (u.gruppi ? ' · ' + esc(u.gruppi) : '') + '</span></div></div>';
         }).join('') : '<div class="mr none">Questo mese non sei in programma.</div>') + '</div></aside>';
     }
-    h += '</div><div class="orari c4" style="grid-template-columns:repeat(' + nc + ',1fr)">' + colonne.map((o) => '<div class="o n"><span>' + GIORNI[o.giorno] + '</span><b>' + esc(ora(o.ora)) + '</b><i>' + esc(titolo(o.luogo)) + '</i></div>').join('') + '</div></header><div class="body">';
+    h += '</div><div class="orari c4" style="grid-template-columns:repeat(' + nc + ',1fr)">' + colonne.map((o) => '<div class="o n"><span>' + GIORNI[o.giorno] + '</span><b>' + esc(ora(o.ora)) + '</b>' + (o.luogo ? '<i>' + esc(titolo(o.luogo)) + '</i>' : '') + etq(o.etichette) + '</div>').join('') + '</div></header><div class="body">';
     if (variante === 'tabella') {
       h += '<table class="ctab"><colgroup><col class="cw">' + colonne.map(() => '<col>').join('') + '</colgroup><thead><tr><th></th>' + colonne.map((o) => '<th><b>' + GIORNI[o.giorno] + '</b></th>').join('') + '</tr></thead><tbody>';
       M.settimane.forEach((s, w) => {
@@ -181,7 +191,7 @@
       h += '</tbody></table>';
     } else {
       M.settimane.forEach((s, w) => {
-        const us = M.uscite.filter((u) => u.settimana_id === s.id && day(u.data).dow !== 0);
+        const us = M.uscite.filter((u) => u.settimana_id === s.id && (day(u.data).dow !== 0 || domCol));
         const { celle, extra } = disponiSettimana(us, colonne);
         const card = (gruppo) => {
           if (!gruppo.length) return '<div class="sc vuota" aria-hidden="true"></div>';
@@ -203,13 +213,17 @@
     }
     const visH = domVisita.map((u) => { const [fn, ln] = nomeDiviso(u.conduttore_id), d = day(u.data);
       return '<span class="dvis ' + (io && u.conduttore_id === io ? 'me' : '') + '"><span class="d"><small>DOM</small><b>' + d.d + '</b><small>' + MESI3[d.m - 1] + '</small></span><span class="t">ore ' + esc(ora(u.ora)) + (u.luogo_id ? ' · ' + esc(titolo(u.luogo_id)) : '') + '</span>' + (u.conduttore_id ? '<span class="n">' + nomeIntero(fn, ln) + '</span>' : '') + '</span>'; }).join('');
+    // Comitive dei gruppi: se sono tutte di domenica la sezione si chiama «Domenica» come prima; se no ogni riquadro dice il giorno.
+    const soloDom = forme.every((f) => f.dow === 0);
+    const titoloSez = soloDom ? '<b>Domenica</b><i>|</i><span>Comitive dei gruppi di servizio</span>' : '<b>Comitive dei gruppi di servizio</b>';
+    const quando = (f) => (soloDom ? '' : esc(GIORNI[f.dow || 7]) + ' · ') + 'ore ' + esc(f.ora);
     if (forme.length && sala) {
       /* Tabella informazioni: le comitive dei gruppi si tengono tutte le domeniche, quindi niente date. Per ogni formazione
        * gruppi, orario e luogo; le date solo se la formazione non vale per tutto il mese. In fondo, solo se ci sono,
        * le domeniche senza comitiva (tutti o alcuni gruppi), con il motivo della settimana (assemblea, congresso…). */
       const domeniche = M.settimane.map((s) => { const a = day(s.lunedi), f = new Date(Date.UTC(a.y, a.m - 1, a.d + 6)); return { data: f.toISOString().slice(0, 10), nota: s.nota }; });
       const conVisita = new Set(domVisita.map((u) => String(u.data).slice(0, 10)));
-      const attivi = gruppiIds.filter((g) => M.slots.some((x) => x.gruppi.indexOf(g) >= 0));
+      const attivi = gruppiIds.filter((g) => M.slots.some((x) => x.gruppi.indexOf(g) >= 0 && day(x.data).dow === 0));
       const dataCorta = (iso) => { const d = day(iso); return d.d + ' ' + MESI3[d.m - 1]; };
       const elenco = (xs) => (xs.length > 1 ? xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1] : xs[0] || '');
       const eccezioni = [], senzaNessuno = new Set();
@@ -222,23 +236,26 @@
         else eccezioni.push(quando + ': nessuna comitiva per ' + (mancano.length === 1 ? 'il gruppo ' : 'i gruppi ') + mancano.join(', ').toUpperCase() + (dd.nota ? ' (' + dd.nota.toLowerCase() + ')' : ''));
       });
       const valide = domeniche.map((x) => x.data).filter((x) => !conVisita.has(x) && !senzaNessuno.has(x));
-      h += '<section class="mwk dom"><h2><b>Domenica</b><i>|</i><span>Comitive dei gruppi di servizio</span>' + visH + '</h2><div class="dform-row" style="grid-template-columns:repeat(' + Math.min(forme.length, 4) + ',minmax(0,1fr))">' +
+      h += '<section class="mwk dom"><h2>' + titoloSez + visH + '</h2><div class="dform-row" style="grid-template-columns:repeat(' + Math.min(forme.length, 4) + ',minmax(0,1fr))">' +
         forme.map((f) => {
           const date = f.righe.map((r) => r.data);
-          // «Solo …» quando in qualche domenica questi gruppi stanno in un'altra formazione (se mancano del tutto lo dice la riga in fondo)
-          const tutte = !valide.some((x) => date.indexOf(x) < 0 && M.slots.some((q) => q.data === x && q.gruppi.some((g) => f.gruppi.indexOf(g) >= 0)));
+          // «Solo …» quando in qualche domenica questi gruppi stanno in un'altra formazione (se mancano del tutto lo dice la riga in fondo);
+          // negli altri giorni quando la comitiva non c'è in tutte le settimane del mese.
+          const stessoGiorno = M.settimane.map((s) => { const a = day(s.lunedi); return new Date(Date.UTC(a.y, a.m - 1, a.d + ((f.dow + 6) % 7))).toISOString().slice(0, 10); });
+          const tutte = f.dow === 0 ? !valide.some((x) => date.indexOf(x) < 0 && M.slots.some((q) => q.data === x && q.gruppi.some((g) => f.gruppi.indexOf(g) >= 0)))
+            : stessoGiorno.every((x) => date.indexOf(x) >= 0);
           const diverse = f.righe.filter((r) => r.diversa).map((r) => dataCorta(r.data) + ': ' + r.diversa);
-          return '<div class="dform"' + stileRiquadro(layout, f.chiave) + '><div class="hd"><b>' + esc(titoloFormazione(f.gruppi, gruppiIds)) + '</b><span>ore ' + esc(f.ora) + '</span>' + (f.luogo ? '<em>' + esc(titolo(f.luogo)) + '</em>' : '') +
+          return '<div class="dform"' + stileRiquadro(layout, f.chiave) + '><div class="hd"><b>' + esc(titoloFormazione(f.gruppi, gruppiIds)) + '</b><span>' + quando(f) + '</span>' + (f.luogo ? '<em>' + esc(titolo(f.luogo)) + '</em>' : '') +
             (tutte ? '' : '<small class="solo">Solo ' + esc(elenco(date.map(dataCorta))) + '</small>') + '</div>' +
             (diverse.length ? '<div class="dvn">' + diverse.map(esc).join(' · ') + '</div>' : '') + '</div>';
         }).join('') + '</div>' + (eccezioni.length ? '<div class="dex">' + eccezioni.map(esc).join('<br>') + '</div>' : '') + '</section>';
     } else if (forme.length) {
-      h += '<section class="mwk dom"><h2><b>Domenica</b><i>|</i><span>Comitive dei gruppi di servizio</span>' + visH + '</h2><div class="dform-row" style="grid-template-columns:repeat(' + Math.min(forme.length, 4) + ',minmax(0,1fr))">' +
-        forme.map((f) => '<div class="dform"' + stileRiquadro(layout, f.chiave) + '><div class="hd"><b>' + esc(titoloFormazione(f.gruppi, gruppiIds)) + '</b><span>ore ' + esc(f.ora) + '</span>' + (f.luogo ? '<em>' + esc(titolo(f.luogo)) + '</em>' : '') + '</div><div class="rr">' +
+      h += '<section class="mwk dom"><h2>' + titoloSez + visH + '</h2><div class="dform-row" style="grid-template-columns:repeat(' + Math.min(forme.length, 4) + ',minmax(0,1fr))">' +
+        forme.map((f) => '<div class="dform"' + stileRiquadro(layout, f.chiave) + '><div class="hd"><b>' + esc(titoloFormazione(f.gruppi, gruppiIds)) + '</b><span>' + quando(f) + '</span>' + (f.luogo ? '<em>' + esc(titolo(f.luogo)) + '</em>' : '') + '</div><div class="rr">' +
           f.righe.map((r) => {
             const id = sala && !r.visita ? null : r.conduttore, est = sala && !r.visita ? '' : r.esterno;
             const [fn, ln] = nomeDiviso(id, est), d = day(r.data);
-            return '<div class="r ' + (r.visita ? 'vis' : '') + ' ' + (io && r.conduttore === io ? 'me' : '') + '"><span class="d">' + (sala && r.diversa ? '<i class="ast">*</i>' : '') + '<small>DOM</small><b>' + d.d + '</b><small>' + MESI3[d.m - 1] + '</small></span><span class="n">' + (id || est ? nomeIntero(fn, ln) : sala ? '' : '—') + (!sala && r.diversa ? '<small class="dv">' + esc(r.diversa) + '</small>' : '') + '</span></div>';
+            return '<div class="r ' + (r.visita ? 'vis' : '') + ' ' + (io && r.conduttore === io ? 'me' : '') + '"><span class="d">' + (sala && r.diversa ? '<i class="ast">*</i>' : '') + '<small>' + giornoSigla(r.data) + '</small><b>' + d.d + '</b><small>' + MESI3[d.m - 1] + '</small></span><span class="n">' + (id || est ? nomeIntero(fn, ln) : sala ? '' : '—') + (!sala && r.diversa ? '<small class="dv">' + esc(r.diversa) + '</small>' : '') + '</span></div>';
           }).join('') + '</div>' + (sala && f.righe.some((r) => r.diversa) ? '<div class="dvn">' + f.righe.filter((r) => r.diversa).map((r) => { const d = day(r.data); return '* ' + d.d + ' ' + MESI3[d.m - 1] + ': ' + esc(r.diversa); }).join(' · ') + '</div>' : '') + '</div>').join('') + '</div></section>';
     } else if (domVisita.length) {
       h += '<section class="mwk dom"><h2><b>Domenica</b><i>|</i><span>Gruppi di servizio · ' + esc((imp.domeniche || 'tutte le domeniche').toLowerCase()) + '</span>' + visH + '</h2></section>';
@@ -247,7 +264,7 @@
       (visibile(piede, 'titolo') ? '<b>' + esc(testoPiede(piede, 'titolo', datiPiede) || 'Programma per le adunanze di servizio') + '</b>' : '') +
       (visibile(piede, 'sotto') ? '<span>' + esc(testoPiede(piede, 'sotto', datiPiede) || datiPiede.mese) + '</span>' : '') + '</span><span class="sv">' +
       (!visibile(piede, 'centro') ? '' : testoPiede(piede, 'centro', datiPiede) != null ? esc(testoPiede(piede, 'centro', datiPiede)) :
-        (imp.sorvegliante ? 'Sorv. del servizio <b>' + esc(imp.sorvegliante) + '</b>' : '') + (imp.assistenti ? '<i>·</i>Assistenti <b>' + esc(imp.assistenti) + '</b>' : '')) + '</span>' +
+        (datiPiede.sorvegliante ? 'Sorv. del servizio <b>' + esc(datiPiede.sorvegliante) + '</b>' : '') + (datiPiede.assistenti ? '<i>·</i>' + (datiPiede.assistenti.indexOf(',') >= 0 ? 'Assistenti' : 'Assistente') + ' <b>' + esc(datiPiede.assistenti) + '</b>' : '')) + '</span>' +
       (visibile(piede, 'codice') ? '<span class="code">' + esc(testoPiede(piede, 'codice', datiPiede) || codice(M.mese, 'C')) + '</span>' : '') + '</footer></article>';
     return h;
   }
@@ -276,14 +293,15 @@
   /** I riquadri del foglio (per le regolazioni «per riquadro»): una scheda per colonna di ogni settimana, una per formazione della domenica. */
   function riquadri(D) {
     const M = modello(D), out = [];
+    const domCol = M.colonne.some((o) => o.giorno % 7 === 0);
     M.settimane.forEach((s, w) => {
-      const us = M.uscite.filter((u) => u.settimana_id === s.id && day(u.data).dow !== 0);
+      const us = M.uscite.filter((u) => u.settimana_id === s.id && (day(u.data).dow !== 0 || domCol));
       const { celle, extra } = disponiSettimana(us, M.colonne);
       const carte = celle.filter((g) => g.length).concat([...new Set(extra.map((u) => u.data))].map((d) => extra.filter((u) => u.data === d)));
       if (carte.length) out.push({ titolo: (w + 1) + 'ª settimana', voci: carte.map((g) => ({ chiave: g[0].id, label: giornoSigla(g[0].data) + ' ' + day(g[0].data).d + (g.length > 1 ? ' · ' + g.length + ' comitive' : ' · ' + ora(g[0].ora)) })) });
     });
     const forme = formazioni(M.slots, M.gruppi);
-    if (forme.length) out.push({ titolo: 'Domenica', voci: forme.map((f) => ({ chiave: f.chiave, label: titoloFormazione(f.gruppi, M.gruppi) + ' · ore ' + f.ora })) });
+    if (forme.length) out.push({ titolo: 'Comitive dei gruppi', voci: forme.map((f) => ({ chiave: f.chiave, label: titoloFormazione(f.gruppi, M.gruppi) + (f.dow ? ' · ' + GIORNI[f.dow] : '') + ' · ore ' + f.ora })) });
     return out;
   }
   const standard = (D, u) => modello(D).colonne.some((o) => day(u.data).dow === o.giorno % 7 && ora(u.ora) === ora(o.ora) && u.luogo === o.luogo);

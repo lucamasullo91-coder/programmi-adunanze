@@ -724,6 +724,13 @@ function periodo_(cal, data) {
   cal.periodi.slice().sort((a, b) => (a.dal < b.dal ? -1 : 1)).forEach((x) => { if (x.dal <= data) p = x; });
   return p;
 }
+/** Una comitiva fissa del Calendario vale dalla data «dal» alla data «al» (tutte e due facoltative). */
+function comitivaValida_(c, data) { return (!c.dal || data >= c.dal) && (!c.al || data <= c.al); }
+/** Le etichette di una comitiva fissa (es. «Possibilità di collegamento tramite Zoom»), lette dall'elenco del Calendario. */
+function etichetteDi_(cal, c) {
+  const E = cal.etichette || [];
+  return (c.etichette || []).map((id) => E.find((e) => e.id === id)).filter(Boolean).map((e) => ({ id: e.id, nome: e.nome, sfondo: e.sfondo, testo: e.testo }));
+}
 function nomeMese_(mese) { return MESI_LUNGHI_[Number(mese.slice(5, 7)) - 1] + ' ' + mese.slice(0, 4); }
 
 /** Le settimane di un mese con adunanze e comitive (le settimane appartengono al mese del loro lunedì). */
@@ -740,7 +747,8 @@ function settimane_(cal, mese) {
     const comitive = [];
     if (!sp || sp.comitive !== false) (cal.comitive || []).forEach((c) => {
       const data = piu_(lun, off(c.g));
-      comitive.push({ k: data + '|' + c.ora, data: data, ora: c.ora, luogo: c.luogo });
+      if (!comitivaValida_(c, data)) return;
+      comitive.push({ k: data + '|' + c.ora, data: data, ora: c.ora, luogo: c.luogo || '', etichette: etichetteDi_(cal, c) });
     });
     // Comitive cambiate (giorno, ora o luogo): prima quelle «da questa settimana in poi», poi quelle di una sola settimana.
     // La chiave (k) resta quella originale, così conduttori e offerte del sondaggio restano legati alla stessa comitiva.
@@ -971,6 +979,21 @@ function salvaCalendario(k, cal) {
   const adesso = Utilities.formatDate(new Date(), 'Europe/Rome', "yyyy-MM-dd'T'HH:mm:ss");
   cal.variazioni = (cal.variazioni || []).filter((v) => v && v.data && v.tipo);
   cal.variazioni.forEach((v) => { if (!v.creata) v.creata = adesso; });
+  const colore = (x, d) => (/^#[0-9a-fA-F]{6}$/.test(String(x || '')) ? String(x).toUpperCase() : d);
+  cal.etichette = (cal.etichette || []).filter((e) => e && String(e.nome || '').trim()).map((e) => ({
+    id: String(e.id || ('e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5))), nome: String(e.nome).trim().slice(0, 80),
+    sfondo: colore(e.sfondo, '#0B5CFF'), testo: colore(e.testo, '#FFFFFF') }));
+  const giuste = cal.etichette.map((e) => e.id), giorno = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '');
+  cal.comitive = (cal.comitive || []).map((c) => {
+    const x = { g: Number(c.g) || 0, ora: String(c.ora || '').trim(), luogo: String(c.luogo || '').trim() };
+    if (giorno(c.dal)) x.dal = giorno(c.dal);
+    if (giorno(c.al)) x.al = giorno(c.al);
+    const et = (c.etichette || []).filter((id) => giuste.indexOf(id) >= 0);
+    if (et.length) x.etichette = et;
+    return x;
+  });
+  if (cal.comitive.some((c) => c.dal && c.al && c.al < c.dal)) throw new Error('Una comitiva ha la data «fino al» prima di quella «dal».');
+  if (cal.comitive.some((c) => !c.ora)) throw new Error('Ogni comitiva di congregazione ha bisogno dell\'orario.');
   scriviImpostazione_('calendario', cal);
   scheda_('Registro').appendRow([new Date(), io.id, io.nome, 'calendario', 'aggiornato']);
   return cal;
@@ -1531,9 +1554,21 @@ function datiFoglioComitive_(mese, cal, domeniche) {
   cal = cal || leggiImpostazione_('calendario', CALENDARIO_BASE_);
   const fratelli = proclamatori_().filter((p) => p.sesso === 'Uomo').map((p) => ({ id: p.id, nome: p.n, cognome: p.cognome, gruppo: p.gruppo }))
     .sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome, 'it'));
-  return { colonne: (cal.comitive || []).map((c, i) => ({ id: 'c' + i, giorno: Number(c.g) === 0 ? 7 : Number(c.g), ora: String(c.ora || ''), luogo: String(c.luogo || '') })),
+  const lun = lunediDel_(mese), off = (g) => (g + 6) % 7;
+  const delMese = (cal.comitive || []).filter((c) => lun.some((l) => comitivaValida_(c, piu_(l, off(Number(c.g))))));
+  return { colonne: delMese.map((c, i) => ({ id: 'c' + i, giorno: Number(c.g) === 0 ? 7 : Number(c.g), ora: String(c.ora || ''), luogo: String(c.luogo || ''), etichette: etichetteDi_(cal, c) })),
     gruppi: gruppiServizio_(), domeniche: domeniche || domenicheMese_(mese), piede: leggiImpostazione_('comitive:piede', {}), fratelli: fratelli,
+    servizio: sorveglianteServizio_(),
     cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia') };
+}
+/** Sorvegliante del servizio e suoi assistenti, dall'anagrafica (Ruoli e gruppi → «Sorvegliante del servizio»): una sola fonte
+ *  per il piè di pagina del foglio comitive. Nomi come «P. Guerrazzi»; più assistenti separati da virgola. */
+function sorveglianteServizio_() {
+  const x = strutturaMemo_().find((c) => c.tipoRuolo === 'anziani' && c.titolo === 'Sorvegliante del servizio');
+  if (!x) return { sorvegliante: '', assistenti: '' };
+  const breve = (p) => ((p.n || '').trim() ? p.n.trim().charAt(0).toUpperCase() + '. ' : '') + p.cognome;
+  const chi = (v) => persone_().filter((p) => String(p.riga[x.c - 1] || '') === v).sort(perCognome_).map(breve).join(', ');
+  return { sorvegliante: chi('Incaricato'), assistenti: chi('Assistente') };
 }
 /** Il gruppo di cui questa persona è sorvegliante o assistente (colonna «Gruppo di servizio» dei ruoli), oppure ''. */
 function gruppoGuidato_(io) {
@@ -1542,13 +1577,14 @@ function gruppoGuidato_(io) {
   const r = ruoliReparto_(p);
   return r['Gruppo di servizio'] ? p.gruppo : '';
 }
-/** Una domenica salvata da sola (sotto chiave, così chi compila contemporaneamente non si sovrascrive).
- *  Chi ha l'ambito Comitive cambia tutto; il sorvegliante o l'assistente di un gruppo solo le comitive del suo gruppo. */
+/** Una comitiva dei gruppi salvata da sola (sotto chiave, così chi compila contemporaneamente non si sovrascrive).
+ *  Si tiene in qualsiasi giorno della settimana (il nome «domeniche» resta per i dati già salvati).
+ *  Le compila solo chi ha l'ambito Comitive: i sorveglianti dei gruppi le vedono nel programma pubblicato. */
 function salvaDomenica(k, mese, riga, togli) {
   const io = richiedi_(k);
   if (!/^\d{4}-\d{2}$/.test(mese || '')) throw new Error('Mese non valido.');
-  const tutto = haAmbito_(io, 'comitive'), mio = gruppoGuidato_(io);
-  if (!tutto && !mio) throw new Error('Non puoi modificare le domeniche dei gruppi.');
+  const tutto = haAmbito_(io, 'comitive'), mio = '';
+  if (!tutto) throw new Error('Le comitive dei gruppi le compila chi cura il programma delle comitive.');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const righe = domenicheMese_(mese);
@@ -1574,8 +1610,8 @@ function salvaDomenica(k, mese, riga, togli) {
 }
 /** Il sorvegliante o l'assistente di un gruppo: le domeniche del mese, per compilare quelle del suo gruppo. */
 function domenicheGruppo(k, mese) {
-  const io = richiedi_(k), mio = gruppoGuidato_(io);
-  if (!mio && !haAmbito_(io, 'comitive')) throw new Error('Non hai un gruppo di servizio da compilare.');
+  const io = richiedi_(k), mio = '';
+  if (!haAmbito_(io, 'comitive')) throw new Error('Le comitive dei gruppi le compila chi cura il programma delle comitive.');
   mese = /^\d{4}-\d{2}$/.test(mese || '') ? mese : prossimoMese_();
   const cal = leggiImpostazione_('calendario', CALENDARIO_BASE_);
   return { mese: mese, nomeMese: nomeMese_(mese), gruppo: mio, settimane: settimane_(cal, mese).map((w) => ({ lunedi: w.lunedi, domenica: w.al })),
@@ -1601,7 +1637,7 @@ function luoghiComitive_(cal) {
  *  maiuscole o spazi diversi) non lo duplica. Restituisce l'elenco aggiornato e il nome come è scritto nell'elenco. */
 function aggiungiLuogo(k, nome) {
   const io = richiedi_(k);
-  if (!haAmbito_(io, 'comitive') && !gruppoGuidato_(io)) throw new Error('Non puoi aggiungere luoghi.');
+  if (!haAmbito_(io, 'comitive')) throw new Error('Non puoi aggiungere luoghi.');
   nome = pulisciLuogo_(nome);
   if (!nome) throw new Error('Scrivi il nome del luogo.');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -2472,8 +2508,8 @@ function bachecaPer_(io, mese) {
   // comitive
   const cm = comitivePubblicate_(mese);
   if (cm) {
-    cm.settimane.forEach((w) => w.comitive.forEach((c) => { if (!c.annullata && !cm.stato.nascoste[c.k] && cm.stato.assegnati[c.k] === io.id) out.impegni.push({ data: c.data, tipo: 'com', testo: 'Comitiva ' + c.ora + ' · ' + c.luogo }); }));
-    (cm.foglio.domeniche || []).forEach((r) => { if (r.conduttore === io.id) out.impegni.push({ data: r.data, tipo: 'com', testo: 'Comitiva della domenica ' + r.ora + ' · ' + r.luogo + ' · ' + (r.gruppi.length > 1 && r.gruppi.length === cm.foglio.gruppi.length ? 'tutti i gruppi' : 'gruppi ' + r.gruppi.join(', ')) }); });
+    cm.settimane.forEach((w) => w.comitive.forEach((c) => { if (!c.annullata && !cm.stato.nascoste[c.k] && cm.stato.assegnati[c.k] === io.id) out.impegni.push({ data: c.data, tipo: 'com', testo: 'Comitiva ' + c.ora + ' · ' + [c.luogo].concat((c.etichette || []).map((e) => e.nome)).filter(Boolean).join(' · ') }); }));
+    (cm.foglio.domeniche || []).forEach((r) => { if (r.conduttore === io.id) out.impegni.push({ data: r.data, tipo: 'com', testo: (d_(r.data).getUTCDay() === 0 ? 'Comitiva della domenica ' : 'Comitiva del gruppo ') + r.ora + ' · ' + r.luogo + ' · ' + (r.gruppi.length > 1 && r.gruppi.length === cm.foglio.gruppi.length ? 'tutti i gruppi' : 'gruppi ' + r.gruppi.join(', ')) }); });
     out.versioniComitive = ['generale', 'personale', 'tabella'].filter((v) => V('bc:com:' + v));
     if (out.versioniComitive.length) out.comitive = cm;
   }
@@ -2507,9 +2543,9 @@ function bachecaPer_(io, mese) {
       else if (m) { x.titolo = 'Pulizie della Sala' + (m[2] ? ' · solo ' + m[2] : ''); x.ruolo = m[1]; x.sett = true; }
       else x.titolo = x.testo;
     } else if (x.tipo === 'com') {
-      const m = /^Comitiva( della domenica)? (\d{1,2}:\d{2}) · (.*)$/.exec(x.testo);
+      const m = /^Comitiva( della domenica| del gruppo)? (\d{1,2}:\d{2}) · (.*)$/.exec(x.testo);
       x.col = '#A86F00'; x.ruolo = 'Conduttore';
-      if (m) { x.titolo = m[1] ? 'Comitiva della domenica' : 'Comitiva di congregazione'; x.ora = m[2]; x.dett = m[3]; } else x.titolo = x.testo;
+      if (m) { x.titolo = m[1] ? 'Comitiva' + m[1] : 'Comitiva di congregazione'; x.ora = m[2]; x.dett = m[3]; } else x.titolo = x.testo;
     } else if (x.tipo === 'oem') {
       const m = /^Espositori · (.*) · ([^·]+)$/.exec(x.testo);
       x.col = '#2F7F8C'; x.ruolo = 'Espositori';
