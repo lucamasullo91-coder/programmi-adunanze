@@ -22,7 +22,7 @@
   const nomeMese = (m) => MESI[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
   const persona = (id) => C.pers && C.pers.get(id);
   const sigla = (id) => (id ? (persona(id) || {}).sigla || '?' : '');
-  const etq = (xs) => (xs || []).map((e) => '<em class="etq" style="background:' + esc(e.sfondo) + ';color:' + esc(e.testo) + '">' + esc(e.nome) + '</em>').join('');
+  const etq = (xs) => (xs || []).map((e) => (window.etqHtml ? window.etqHtml(e) : '<em class="etq">' + esc(e.nome) + '</em>')).join('');
   const nomeIntero = (id) => { const p = persona(id); return p ? p.nome + ' ' + p.cognome : ''; };
 
   /* comitive del mese che contano (non annullate, non nascoste) */
@@ -33,7 +33,7 @@
   function carica(mese) {
     C.carico = true; C.d = null;
     P.srv('comitive', mese || '').then((d) => {
-      C.d = d; C.mese = d.mese; C.st = d.stato; C.pub = null; C.pers = new Map(d.conduttori.map((p) => [p.id, p])); C.carico = false; C.motivi = {};
+      C.d = d; C.mese = d.mese; C.st = d.stato; C.pub = null; C.gm = d.gruppiMese || { unioni: {}, ritocchi: {} }; C.gm.unioni = C.gm.unioni || {}; C.gm.ritocchi = C.gm.ritocchi || {}; C.pers = new Map(d.conduttori.map((p) => [p.id, p])); C.carico = false; C.motivi = {};
       if (S.vista === 'comitive') P.disegna();
     }).catch((e) => { C.carico = false; P.toast(e.message, true); });
   }
@@ -119,7 +119,7 @@
   .cm-wk h3{margin:0;padding:8px 12px;background:var(--neu);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--slate);display:flex;gap:10px;flex-wrap:wrap}
   .cm-r{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;padding:8px 12px;border-top:1px solid #EFEDE8;align-items:center}
   @media(min-width:860px){.cm-r{grid-template-columns:200px 1fr 260px}}
-  .cm-r .q .etq{display:inline-block;margin-top:3px;font-size:10.5px}.cm-dom .cm-slot select[data-cmd=giorno]{font-weight:700}
+  .cm-r .q .etq{display:flex;margin-top:3px;font-size:10.5px}.cm-dom .cm-slot select[data-cmd=giorno]{font-weight:700}
   .cm-r .q b{display:block;color:#A86F00;font-size:14px}.cm-r .q span{font-size:12px;color:var(--slate)}
   .cm-az{display:flex;gap:6px;margin-top:4px}.cm-az .cm-ic{font-size:11.5px;padding:2px 8px}
   .cm-mod{display:grid;gap:8px;padding:10px 12px;margin:0 12px 8px;background:#FBF6EA;border:1px solid #E9D9B0;border-radius:10px}
@@ -161,7 +161,24 @@
   .cm-pan .chip2.on{background:#A86F00;border-color:#A86F00;color:#fff}
   .cm-pan .pp{display:grid;grid-template-columns:9rem 1fr auto;gap:8px;align-items:center;margin-top:6px;font-size:12.5px}
   .cm-pan .pp input[type=text]{border:1px solid var(--rule);border-radius:6px;padding:6px 8px;font:inherit}
-  .rp-anteprima.cm4{background:#EDEBE6;border-radius:8px;padding:12px}`;
+  .rp-anteprima.cm4{background:#EDEBE6;border-radius:8px;padding:12px}
+  .cg-imp summary{color:#521F46}
+  .cg-t{width:100%;border-collapse:collapse;margin-top:8px;font-size:13.5px}
+  .cg-t th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--slate);padding:4px 6px;border-bottom:1.5px solid #521F46}
+  .cg-t td{padding:5px 6px;border-bottom:1px solid #EFEDE8}
+  .cg-t td.g{font-weight:800;color:#521F46;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+  .cg-t select,.cg-t input,.cg-card select,.cg-card input{font:inherit;font-size:13.5px;padding:5px 7px;border:1px solid #D9D6D0;border-radius:7px;background:#fff}
+  .cg-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;padding:10px 12px}
+  .cg-card{border:1px solid #E1D5DE;border-left:4px solid #521F46;border-radius:8px;padding:8px 10px;background:#fff;display:grid;gap:6px}
+  .cg-card.off{opacity:.55;background:#F4F3EF;border-left-color:#B9B2A3}
+  .cg-hd{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+  .cg-chip{background:#521F46;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+  .cg-piu{color:#521F46}
+  .cg-l{font:inherit;font-size:12px;font-weight:600;color:#521F46;background:none;border:0;padding:2px 4px;cursor:pointer;text-decoration:underline}
+  .cg-r{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .cg-r>label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--slate);min-width:62px}
+  .cg-r .cg-off{min-width:0;text-transform:none;letter-spacing:0;font-size:12.5px;display:flex;gap:4px;align-items:center}
+  .cg-cam{font-size:11px;color:#A86F00;font-weight:600}`;
   document.head.appendChild(css);
 
   const pref = (k, v) => { try { return localStorage.getItem(k) || v; } catch (e) { return v; } };
@@ -170,7 +187,7 @@
   P.fogli = P.fogli || {};
   /** Il foglio A4 (lo stesso di Congregation Manager) per una versione: generale, tabella, p:<id>. */
   P.fogli.comitive = function (dati, versione) {
-    return P.fogliCM.carta(dati, chiDi(versione || 'generale'), pref('cm-comitive-variante', 'schede'), pref('cm-margini', 'standard'));
+    return P.fogliCM.carta(dati, chiDi(versione || 'generale'), 'schede', pref('cm-margini', 'standard'));
   };
   function pubblicazione() {
     if (!C.pub) { C.pub = { carico: true }; P.srv('statoPubblicazione', 'comitive', C.mese).then((x) => { C.pub = x; rd(); }).catch(() => { C.pub = { pubblicato: false }; }); }
@@ -188,8 +205,8 @@
     const oggi = new Date().toISOString().slice(0, 7);
     const mesi = [-1, 0, 1, 2].map((n) => meseDopo(oggi, n)); if (mesi.indexOf(C.mese) < 0) mesi.push(C.mese);
     let h = h0 + '<div class="rp-bar"><select data-cm="mese">' + mesi.map((m) => '<option value="' + m + '"' + (m === C.mese ? ' selected' : '') + '>' + P.cap(nomeMese(m)) + '</option>').join('') + '</select>' + pubblicazione() + '<span class="rp-salvo" id="cmSalvo">' + esc(C.salvo) + '</span></div>';
-    h += '<div class="rp-tabs">' + [['programma', 'Programma'], ['foglio', 'Foglio A4']].map((t) => '<button data-cm="tab" data-v="' + t[0] + '" class="' + (C.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>';
-    return h + (C.tab === 'foglio' ? vistaFoglio() : vistaProgramma());
+    h += '<div class="rp-tabs">' + [['programma', 'Comitive di congregazione'], ['gruppi', 'Comitive dei gruppi'], ['foglio', 'Foglio A4']].map((t) => '<button data-cm="tab" data-v="' + t[0] + '" class="' + (C.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>';
+    return h + (C.tab === 'foglio' ? vistaFoglio() : C.tab === 'gruppi' ? vistaGruppi() : vistaProgramma());
   };
   function vistaProgramma() {
     const { n, q } = quote(), a = assegnate();
@@ -203,7 +220,7 @@
       .concat(fuori.length ? ['Si sono offerti ma non hanno comitive: ' + fuori.map(sigla).join(', ')] : []);
     if (av.length) h += '<details class="rp-rev" open><summary>Da rivedere (' + av.length + ')</summary><ul>' + av.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></details>';
     const abil = C.d.conduttori.filter((p) => p.abilitato).sort((x, y) => x.cognome.localeCompare(y.cognome, 'it'));
-    h += schemaDomeniche() + pannelloLuoghi();
+    h += pannelloLuoghi();
     C.d.settimane.forEach((w, i) => {
       h += '<section class="cm-wk"><h3><b>' + (i + 1) + 'ª settimana</b><span>' + intervallo(w.lunedi) + '</span>' + (w.speciale ? '<span style="color:#521F46">' + esc(w.speciale.nome) + '</span>' : '') + '</h3>';
       w.comitive.forEach((c) => {
@@ -220,7 +237,6 @@
         if (C.mod === c.k) h += moduloComitiva(w, c);
       });
       h += '<div class="cm-add" style="padding:6px 12px">' + (C.mod === 'nuova:' + w.lunedi ? moduloComitiva(w, null) : '<button class="btn small soft" data-cm="cNuova" data-v="' + w.lunedi + '">+ Comitiva in più questa settimana</button>') + '</div>';
-      h += domenica(w, i, '');
       h += '</section>';
     });
     // equità
@@ -314,6 +330,141 @@
     else h += '<p class="nota" style="margin:0">Nessuna comitiva dei gruppi in questa settimana.</p>';
     return h + '</div>';
   }
+  /* ── Comitive dei gruppi di servizio: impostazioni di ogni gruppo (valgono per tutti i mesi) e il mese, settimana per settimana.
+   *  Si salva solo quello che si cambia a mano (unioni e ritocchi); il resto segue le impostazioni. Stessa logica di righeGruppi_ in Codice.gs. ── */
+  const hhmm = (x) => (x ? String(x).padStart(5, '0') : '');
+  const GSETT = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
+  const piuG = (s, n) => { const t = zn(s); return new Date(Date.UTC(t.y, t.m - 1, t.d + n)).toISOString().slice(0, 10); };
+  const impG = () => (C.d.gruppiImp = C.d.gruppiImp || {});
+  const gruppiAttivi = () => ((C.d.foglio || {}).gruppi || []).filter((g) => impG()[g] && impG()[g].g !== '' && impG()[g].g != null);
+  function formazioniBase() {
+    const gr = gruppiAttivi(), imp = impG(), fatti = {}, out = [];
+    gr.forEach((g) => {
+      if (fatti[g]) return;
+      const f = [g]; fatti[g] = true;
+      gr.forEach((h) => { if (!fatti[h] && (imp[h].con === g || imp[g].con === h || (imp[g].con && imp[h].con === imp[g].con))) { f.push(h); fatti[h] = true; } });
+      out.push(f);
+    });
+    return out;
+  }
+  const formazioniDi = (lun) => { const fs = C.gm.unioni[lun] ? C.gm.unioni[lun].map((f) => f.slice()) : formazioniBase(); gruppiAttivi().forEach((g) => { if (!fs.some((f) => f.indexOf(g) >= 0)) fs.push([g]); }); return fs; };
+  const formazioniPulite = (lun) => formazioniDi(lun).map((f) => f.filter((g) => gruppiAttivi().indexOf(g) >= 0).sort((a, b) => gruppiAttivi().indexOf(a) - gruppiAttivi().indexOf(b))).filter((f) => f.length);
+  const chiaveG = (lun, f) => lun + '|' + f.join('+');
+  function comitivaG(lun, f) {
+    const b = impG()[f[0]], k = chiaveG(lun, f), r = C.gm.ritocchi[k] || {};
+    const base = { data: piuG(lun, (Number(b.g) + 6) % 7), ora: String(b.ora || ''), luogo: String(b.luogo || '') };
+    return { k: k, lun: lun, gruppi: f, base: base, r: r, data: r.data || base.data, ora: r.ora || base.ora, luogo: r.luogo || base.luogo, cond: r.cond || '', esterno: r.esterno || '', off: !!r.off };
+  }
+  function righeGruppi() {
+    const out = [];
+    C.d.settimane.forEach((w) => {
+      if (w.speciale && w.speciale.comitive === false) return;
+      formazioniPulite(w.lunedi).forEach((f) => { const c = comitivaG(w.lunedi, f); out.push({ id: c.k, lun: w.lunedi, data: c.data, ora: c.ora, luogo: c.luogo, gruppi: f, n: 1, conduttore: c.cond, esterno: c.esterno, nascosta: c.off }); });
+    });
+    return out.sort((a, b) => (a.data + String(a.ora).padStart(5, '0')).localeCompare(b.data + String(b.ora).padStart(5, '0')));
+  }
+  function gruppiCambiati() {
+    if (!C.d.gruppiVecchi) C.d.foglio.domeniche = righeGruppi();
+    if (C.pub && C.pub.pubblicato) C.pub.cambiato = true;
+    C.salvo = 'Da salvare'; pill(); clearTimeout(C.codaG);
+    C.codaG = setTimeout(() => {
+      C.salvo = 'Salvo…'; pill();
+      P.srv('salvaGruppiMese', C.mese, C.gm).then((r) => { C.d.gruppiVecchi = false; C.d.foglio.domeniche = r.righe; C.salvo = 'Salvato'; pill(); })
+        .catch((e) => { C.salvo = 'Non salvato'; pill(); P.toast(e.message, true); });
+    }, 900);
+  }
+  const ritG = (k) => (C.gm.ritocchi[k] = C.gm.ritocchi[k] || {});
+  function vistaGruppi() {
+    const imp = impG(), gr = (C.d.foglio || {}).gruppi || [], sedi = C.d.sedi || [];
+    let h = '<p class="rp-aiuto">In <b>Impostazioni dei gruppi</b> scegli per ogni gruppo giorno, ora e luogo di sempre: ogni settimana del mese esce già così. Poi, settimana per settimana, cambi solo quello che è diverso. <b>Unisci con…</b> mette insieme due o più gruppi solo per quella settimana, <b>Separa</b> li divide; <b>Non si tiene</b> la toglie dal foglio. Se cambi un\'impostazione, cambiano tutte le settimane che non hai ritoccato a mano.</p>';
+    h += '<details class="cm-pan cg-imp"' + (C.impAperto || (C.impAperto == null && !gruppiAttivi().length) ? ' open' : '') + '><summary>Impostazioni dei gruppi · valgono per tutti i mesi</summary><table class="cg-t"><thead><tr><th>Gruppo</th><th>Giorno</th><th>Ora</th><th>Luogo</th><th>Di solito insieme a</th></tr></thead><tbody>' +
+      gr.map((g) => {
+        const x = imp[g] || {}, gv = x.g === '' || x.g == null ? '' : Number(x.g);
+        return '<tr><td class="g">' + esc(g) + '</td><td><select data-cg="impG" data-g="' + esc(g) + '"><option value=""' + (gv === '' ? ' selected' : '') + '>— nessuna —</option>' +
+          [1, 2, 3, 4, 5, 6, 0].map((n) => '<option value="' + n + '"' + (gv === n ? ' selected' : '') + '>' + G[n] + '</option>').join('') + '</select></td>' +
+          '<td><input type="time" data-cg="impOra" data-g="' + esc(g) + '" value="' + esc(hhmm(x.ora)) + '"></td>' +
+          '<td>' + selLuogo('data-cg="impLuogo" data-g="' + esc(g) + '"', x.luogo || '') + '</td>' +
+          '<td><select data-cg="impCon" data-g="' + esc(g) + '"><option value="">— da solo —</option>' + gr.filter((y) => y !== g).map((y) => '<option' + (x.con === y ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select></td></tr>';
+      }).join('') + '</tbody></table></details>';
+    if (C.d.gruppiVecchi) {
+      return h + '<p class="nota">Questo mese le comitive dei gruppi sono state compilate con il sistema di prima e restano così sul foglio. <button class="btn small soft" data-cg="ricomincia">Rifai il mese dalle impostazioni</button></p>';
+    }
+    if (!gruppiAttivi().length) return h + '<p class="nota">Scegli almeno il giorno di un gruppo nelle impostazioni: il mese si compila da solo.</p>';
+    const cond = (C.d.conduttori || []).filter((p) => p.abilitato).sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome, 'it')), condIds = new Set(cond.map((p) => p.id));
+    const altri = ((C.d.foglio || {}).fratelli || []).filter((p) => !condIds.has(p.id));
+    C.d.settimane.forEach((w, i) => {
+      h += '<section class="cm-wk"><h3><b>' + (i + 1) + 'ª settimana</b><span>' + intervallo(w.lunedi) + '</span>' + (w.speciale ? '<span style="color:#521F46">' + esc(w.speciale.nome) + '</span>' : '') + '</h3>';
+      if (w.speciale && w.speciale.comitive === false) { h += '<p class="nota" style="padding:8px 12px;margin:0">Settimana senza comitive (Calendario → Settimane speciali).</p></section>'; return; }
+      const cs = formazioniPulite(w.lunedi).map((f) => comitivaG(w.lunedi, f)).sort((a, b) => (a.data + a.ora.padStart(5, '0')).localeCompare(b.data + b.ora.padStart(5, '0')));
+      const giorni = [0, 1, 2, 3, 4, 5, 6].map((n) => piuG(w.lunedi, n));
+      h += '<div class="cg-cards">' + cs.map((c) => {
+        const cam = (campo) => (c.r[campo] && c.r[campo] !== c.base[campo] ? '<small class="cg-cam">cambiato · <button class="cg-l" data-cg="rip" data-k="' + esc(c.k) + '" data-v="' + campo + '">ripristina</button></small>' : '');
+        const altriQui = cs.filter((x) => x !== c);
+        return '<div class="cg-card' + (c.off ? ' off' : '') + '"><div class="cg-hd">' + c.gruppi.map((g) => '<span class="cg-chip">' + esc(g) + '</span>').join('<b class="cg-piu">+</b>') + '<span style="flex:1"></span>' +
+          (c.gruppi.length > 1 ? '<button class="cg-l" data-cg="separa" data-l="' + w.lunedi + '" data-f="' + esc(c.gruppi.join('+')) + '">Separa</button>' : '') + '</div>' +
+          '<div class="cg-r"><label>Giorno</label><select data-cg="data" data-k="' + esc(c.k) + '">' + giorni.map((d) => '<option value="' + d + '"' + (d === c.data ? ' selected' : '') + '>' + esc(lungo(d)) + '</option>').join('') + '</select>' + cam('data') + '</div>' +
+          '<div class="cg-r"><label>Ora</label><input type="time" data-cg="ora" data-k="' + esc(c.k) + '" value="' + esc(hhmm(c.ora)) + '">' + cam('ora') + '</div>' +
+          '<div class="cg-r"><label>Luogo</label>' + selLuogo('data-cg="luogo" data-k="' + esc(c.k) + '"', c.luogo) + cam('luogo') + '</div>' +
+          '<div class="cg-r"><label>Conduce</label><select data-cg="cond" data-k="' + esc(c.k) + '"><option value="">— da comunicare —</option>' +
+          '<optgroup label="Conduttori">' + cond.map((p) => '<option value="' + p.id + '"' + (c.cond === p.id ? ' selected' : '') + '>' + esc(p.cognome + ' ' + p.nome) + '</option>').join('') + '</optgroup>' +
+          '<optgroup label="Altri fratelli">' + altri.map((p) => '<option value="' + p.id + '"' + (c.cond === p.id ? ' selected' : '') + '>' + esc(p.cognome + ' ' + p.nome) + '</option>').join('') + '</optgroup>' +
+          '<optgroup label="Altro"><option value="@scrivi"' + (!c.cond && c.esterno ? ' selected' : '') + '>Scrivo io il nome…</option></optgroup></select></div>' +
+          (!c.cond && (c.esterno || C.scriviG === c.k) ? '<div class="cg-r"><label></label><input data-cg="esterno" data-k="' + esc(c.k) + '" value="' + esc(c.esterno) + '" placeholder="Nome e cognome"></div>' : '') +
+          '<div class="cg-r">' + (altriQui.length ? '<select data-cg="unisci" data-l="' + w.lunedi + '" data-f="' + esc(c.gruppi.join('+')) + '"><option value="">Unisci con…</option>' + altriQui.map((a) => '<option value="' + esc(a.gruppi.join('+')) + '">' + esc(a.gruppi.join(' + ')) + '</option>').join('') + '</select>' : '') +
+          '<label class="cg-off"><input type="checkbox" data-cg="off" data-k="' + esc(c.k) + '"' + (c.off ? ' checked' : '') + '> Non si tiene</label></div></div>';
+      }).join('') + '</div></section>';
+    });
+    return h;
+  }
+  function salvaImp() {
+    clearTimeout(C.codaI);
+    C.codaI = setTimeout(() => P.srv('salvaImpGruppi', impG()).then((r) => { C.d.gruppiImp = r; P.toast('Impostazioni dei gruppi salvate'); }).catch((e) => P.toast(e.message, true)), 600);
+  }
+  function luogoScelto(u, fatto) {
+    if (u.value !== '@nuovo') return fatto(u.value);
+    const nome = window.prompt('Nome del nuovo luogo (es. Casa Esposito)');
+    if (!nome || !nome.trim()) return rd();
+    return aggiungiLuogo(nome).then(fatto).catch((e) => { P.toast(e.message, true); rd(); });
+  }
+  P.app.addEventListener('click', (e) => {
+    if (S.vista !== 'comitive' || C.tab !== 'gruppi') return;
+    const u = e.target.closest('button[data-cg]'); if (!u) return;
+    const k = u.dataset.cg;
+    if (k === 'rip') { delete ritG(u.dataset.k)[u.dataset.v]; gruppiCambiati(); return rd(); }
+    if (k === 'separa') { const l = u.dataset.l; C.gm.unioni[l] = formazioniPulite(l).filter((f) => f.join('+') !== u.dataset.f).concat(u.dataset.f.split('+').map((g) => [g])); gruppiCambiati(); return rd(); }
+    if (k === 'ricomincia') { if (!confirm('Rifaccio le comitive dei gruppi di questo mese dalle impostazioni? Quelle compilate prima non compariranno più sul foglio.')) return; C.gm = { unioni: {}, ritocchi: {} }; C.d.gruppiVecchi = false; gruppiCambiati(); return rd(); }
+  });
+  P.app.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('cg-imp')) C.impAperto = e.target.open; }, true);
+  P.app.addEventListener('change', (e) => {
+    if (S.vista !== 'comitive' || C.tab !== 'gruppi') return;
+    const u = e.target.closest('[data-cg]'); if (!u) return;
+    const k = u.dataset.cg, imp = impG();
+    if (k.indexOf('imp') === 0) {
+      C.impAperto = true;
+      const g = u.dataset.g, x = (imp[g] = imp[g] || { g: '', ora: '9:30', luogo: '', con: '' });
+      if (k === 'impG') x.g = u.value === '' ? '' : Number(u.value);
+      if (k === 'impOra') x.ora = u.value.replace(/^0(\d):/, '$1:');
+      if (k === 'impCon') { x.con = u.value; if (u.value && imp[u.value]) imp[u.value].con = ''; }
+      if (k === 'impLuogo') return luogoScelto(u, (v) => { x.luogo = v; salvaImp(); gruppiCambiati(); rd(); });
+      salvaImp(); gruppiCambiati(); return rd();
+    }
+    if (k === 'unisci') {
+      if (!u.value) return;
+      const l = u.dataset.l, fs = formazioniPulite(l), A = fs.find((f) => f.join('+') === u.dataset.f), B = fs.find((f) => f.join('+') === u.value);
+      const ord = gruppiAttivi(), uni = A.concat(B).sort((a, b) => ord.indexOf(a) - ord.indexOf(b));
+      const ra = C.gm.ritocchi[chiaveG(l, A)]; if (ra) C.gm.ritocchi[chiaveG(l, uni)] = JSON.parse(JSON.stringify(ra));
+      C.gm.unioni[l] = fs.filter((f) => f !== A && f !== B).concat([uni]);
+      gruppiCambiati(); return rd();
+    }
+    const r = ritG(u.dataset.k);
+    if (k === 'off') r.off = u.checked;
+    if (k === 'data' || k === 'ora') r[k] = k === 'ora' ? u.value.replace(/^0(\d):/, '$1:') : u.value;
+    if (k === 'esterno') { r.esterno = u.value.trim(); r.cond = ''; }
+    if (k === 'cond') { if (u.value === '@scrivi') { C.scriviG = u.dataset.k; return rd(); } r.cond = u.value; r.esterno = ''; }
+    if (k === 'luogo') return luogoScelto(u, (v) => { r.luogo = v; gruppiCambiati(); rd(); });
+    gruppiCambiati(); rd();
+  });
+
   /* ── luoghi: un elenco unico (Codice.gs → luoghiComitive_), «+ Nuovo luogo…» per aggiungerne uno ── */
   let nuovoLuogo = null;
   const elencoLuoghi = () => ((ctxDom() || {}).sedi || []);
@@ -431,11 +582,11 @@
   /* ── foglio A4 (come in Congregation Manager) ── */
   function vistaFoglio() {
     const F = P.fogliCM, D = C.d, imp = C.st.impostazioni || (C.st.impostazioni = {});
-    const variante = pref('cm-comitive-variante', 'schede'), margini = pref('cm-margini', 'standard');
+    const variante = 'schede', margini = pref('cm-margini', 'standard');
     const pers = F.conduttoriComitive(D);
     let h = '<div class="rp-bar"><select data-cm="versione"><option value="generale"' + (C.versione === 'generale' ? ' selected' : '') + '>Programma generale · nominati</option><option value="tabella"' + (C.versione === 'tabella' ? ' selected' : '') + '>Tabella informazioni · senza conduttori della domenica</option>' +
       pers.map((p) => '<option value="p:' + p.id + '"' + (C.versione === 'p:' + p.id ? ' selected' : '') + '>Personale · ' + esc(p.cognome + ' ' + p.nome) + '</option>').join('') + '</select>' +
-      '<span class="seg">' + [['schede', 'Schede'], ['tabella', 'Tabella']].map((v) => '<button data-cm="variante" data-v="' + v[0] + '" class="' + (variante === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') + '</span>' +
+
       '<select data-cm="margini">' + Object.keys(F.MARGINI).map((k) => '<option value="' + k + '"' + (margini === k ? ' selected' : '') + '>Margini ' + F.MARGINI[k].label.toLowerCase() + '</option>').join('') + '</select>' +
       '<button class="btn" data-cm="pdf" style="background:#A86F00;border-color:#A86F00">Prepara PDF</button>' + (pers.length ? '<button class="btn soft" data-cm="pdfTutti">Tutti i personali</button>' : '') + '</div>' +
       '<p class="rp-aiuto"><b>Prepara PDF</b> crea il file A4 del foglio che vedi: poi scegli <b>Invia…</b> (WhatsApp, senza scaricarlo) o <b>Scarica</b>. <b>Tutti i personali</b> prepara il PDF di ogni conduttore: li mandi uno dopo l\'altro con <b>Invia</b>, oppure li scarichi tutti in un file ZIP. Le comitive nascoste non compaiono; quelle annullate restano grigie con il motivo.</p>';
@@ -460,14 +611,7 @@
           '<button class="chip2' + (o ? ' on' : '') + '" data-cm="meta" data-k="' + esc(c.k) + '" data-v="o">Orario</button><button class="chip2' + (lu ? ' on' : '') + '" data-cm="meta" data-k="' + esc(c.k) + '" data-v="l">Luogo</button><button class="chip2' + (eff === 'testo' ? ' on' : '') + '" data-cm="meta" data-k="' + esc(c.k) + '" data-v="t">Testo</button>' +
           (eff === 'testo' ? '<input data-cm="metaTesto" data-k="' + esc(c.k) + '" value="' + esc((L.testo || {})[c.k] || '') + '" placeholder="es. ore 16 · Parco" style="flex:1;min-width:140px;border:1px solid var(--rule);border-radius:6px;padding:4px 6px">' : '') + '</li>';
       }).join('') + '</ul></details>';
-    // caratteri
-    const car = L.caratteri || {}, riq = L.riquadri || {};
-    const sl = (nome, dv, v, cls) => '<label class="sl' + (cls || '') + '"><span>' + esc(nome) + '</span><input type="range" min="' + F.MIN_SCALA + '" max="' + F.MAX_SCALA + '" step="0.05" value="' + v + '" ' + dv + '><span style="text-align:right">' + Math.round(v * 100) + '%</span>' + (cls ? '<button class="chip2" ' + dv.replace('data-cm="riq"', 'data-cm="riq0"') + '>100%</button>' : '') + '</label>';
-    h += '<details class="cm-pan"><summary>Caratteri del foglio</summary><div style="display:grid;gap:6px;margin-top:8px">' +
-      F.ZONE.map((z) => sl(z[1], 'data-cm="car" data-v="' + z[0] + '"', car[z[0]] || 1)).join('') + '</div>' +
-      '<p class="nota" style="margin:10px 0 4px">Per riquadro: ingrandisci o rimpicciolisci solo un riquadro (giorno, nomi e orario al suo interno), sopra le misure generali.</p>' +
-      F.riquadri(D).map((g) => '<b style="font-size:12px">' + esc(g.titolo) + '</b><div style="display:grid;gap:4px;margin:2px 0 6px">' + g.voci.map((r) => sl(r.label, 'data-cm="riq" data-k="' + esc(r.chiave) + '"', riq[r.chiave] || 1, ' r')).join('') + '</div>').join('') +
-      '<div style="text-align:right"><button class="btn small soft" data-cm="layout0">Ripristina</button></div></details>';
+    // il foglio 2027 si adatta da solo a una pagina A4 (anche con 5 settimane): niente regolazioni dei caratteri
     return h + '<div class="rp-anteprima cm4"><div class="pgm-fit" id="cmFit"><div class="pgm-scale" id="cmScale">' + F.carta(D, chiDi(C.versione), variante, margini) + '</div></div></div>';
   }
   /* ── PDF (stesso motore della turnazione reparti): Invia… / Scarica, personali in sequenza ── */
@@ -482,7 +626,7 @@
   function preparaTutti() {
     const F = P.fogliCM, pers = F.conduttoriComitive(C.d);
     if (!pers.length) return P.toast('Nessun conduttore questo mese', true);
-    const variante = pref('cm-comitive-variante', 'schede'), margini = pref('cm-margini', 'standard');
+    const variante = 'schede', margini = pref('cm-margini', 'standard');
     const box = document.createElement('div');
     box.className = 'rp-anteprima cm4';
     box.style.cssText = 'position:fixed;left:-20000px;top:0;width:794px;pointer-events:none';
