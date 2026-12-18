@@ -169,15 +169,15 @@
       .sort((a, b) => (a.data + ora(a.ora).padStart(5, '0')).localeCompare(b.data + ora(b.ora).padStart(5, '0'))) : [];
     const [cf, cl] = io ? nomeDiviso(io) : ['', ''];
     let h = '<article class="pgm c27 pgm-print' + (nW >= 5 ? ' w5' : '') + (io ? ' pers' : '') + '" style="padding:' + (!margini || margini === 'standard' ? '20px 40px 14px' : (MARGINI[margini] || MARGINI.standard).pad) + '">';
-    const tit = '<div class="th"><div class="cong">' + esc(M.cong) + '</div><div class="gold"></div><div class="kick">Programma per le</div><h1>Adunanze di servizio</h1><div class="mese">' + nomeM.toUpperCase() + ' ' + M.mese.slice(0, 4) + '</div></div>';
+    const tit = '<div class="ti"><div class="cong">' + esc(M.cong) + '</div><div class="gold"></div><div class="kick">Programma per le</div><h1>Adunanze di servizio</h1><div class="mese">' + nomeM.toUpperCase() + ' ' + M.mese.slice(0, 4) + '</div></div>';
     if (io) {
       h += '<header class="hio">' + tit + '<aside class="mio"><div class="mh"><span>Quando sono in programma</span><span>' + mie.length + ' ' + (mie.length === 1 ? 'comitiva' : 'comitive') + '</span></div><div class="mn">' + esc(cf) + ' <b>' + esc(cl) + '</b></div><div class="ml">' +
         (mie.length ? mie.map((x) => '<div class="mt' + (x.cong ? '' : ' g') + '">' + dq(x.data) + '<div class="x"><b class="o">' + esc(x.ora) + '</b><span class="gq">' + (x.g || 'Congregazione') + '</span><span class="lq">' + esc(x.luogo ? titolo(x.luogo) : 'Luogo comunicato di volta in volta') + '</span></div></div>').join('')
           : '<div class="vuoto">Questo mese non sei in programma.</div>') + '</div></aside></header>';
     } else h += '<header>' + tit + '</header>';
     // settimana tipo
-    h += '<section class="tipo"><div class="lab">Comitive di congregazione · ogni settimana</div><div class="row" style="grid-template-columns:repeat(' + nc + ',minmax(0,1fr))">' +
-      colonne.map((o) => '<div class="tt"><div class="d">' + GIORNI[o.giorno] + '</div><div class="b"><span class="o">' + esc(ora(o.ora)) + '</span></div>' +
+    h += '<section class="ttipo"><div class="tlab">Comitive di congregazione · ogni settimana</div><div class="trow" style="grid-template-columns:repeat(' + nc + ',minmax(0,1fr))">' +
+      colonne.map((o) => '<div class="tq"><div class="d">' + GIORNI[o.giorno] + '</div><div class="b"><span class="o">' + esc(ora(o.ora)) + '</span></div>' +
         (o.luogo ? '<div class="lg"><span>' + esc(titolo(o.luogo)) + '</span></div>' : '<div class="lg">' + ICONE.info + '<span>Luogo comunicato di volta in volta</span></div>') +
         (o.etichette || []).map((e) => nota27(e.nome, e.icona)).join('') + '</div>').join('') + '</div></section><div class="body">';
     const grid = '" style="grid-template-columns:repeat(' + nc + ',minmax(0,1fr))">';
