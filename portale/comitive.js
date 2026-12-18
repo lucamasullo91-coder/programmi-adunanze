@@ -441,10 +441,11 @@
       '<p class="rp-aiuto"><b>Prepara PDF</b> crea il file A4 del foglio che vedi: poi scegli <b>Invia…</b> (WhatsApp, senza scaricarlo) o <b>Scarica</b>. <b>Tutti i personali</b> prepara il PDF di ogni conduttore: li mandi uno dopo l\'altro con <b>Invia</b>, oppure li scarichi tutti in un file ZIP. Le comitive nascoste non compaiono; quelle annullate restano grigie con il motivo.</p>';
     const piede = (D.foglio && D.foglio.piede) || {};
     h += '<details class="cm-pan"><summary>Impostazioni del foglio · sorvegliante, assistenti e piè di pagina</summary><div class="g">' +
-      '<label>Sorvegliante del servizio<input data-cm="imp" data-v="sorvegliante" value="' + esc(imp.sorvegliante || '') + '" placeholder="es. P. Guerrazzi"></label>' +
-      '<label>Assistenti<input data-cm="imp" data-v="assistenti" value="' + esc(imp.assistenti || '') + '" placeholder="es. L. Masullo, D. Diodati"></label>' +
+      (((D.foglio || {}).servizio || {}).sorvegliante ? '<p class="nota" style="grid-column:1/-1;margin:0">Sorvegliante del servizio <b>' + esc(D.foglio.servizio.sorvegliante) + '</b>' + (D.foglio.servizio.assistenti ? ' · assistenti <b>' + esc(D.foglio.servizio.assistenti) + '</b>' : '') + ': li prendo da <b>Ruoli e gruppi</b>, si aggiornano da soli.</p>' :
+        '<label>Sorvegliante del servizio<input data-cm="imp" data-v="sorvegliante" value="' + esc(imp.sorvegliante || '') + '" placeholder="es. P. Guerrazzi"></label>' +
+        '<label>Assistenti<input data-cm="imp" data-v="assistenti" value="' + esc(imp.assistenti || '') + '" placeholder="es. L. Masullo, D. Diodati"></label>') +
       '<label>Domeniche (se non ci sono comitive dei gruppi)<input data-cm="imp" data-v="domeniche" value="' + esc(imp.domeniche || '') + '" placeholder="tutte le domeniche"></label></div>' +
-      '<p class="nota" style="margin:10px 0 0">Piè di pagina (vale per tutti i mesi). Vuoto = il testo di sempre. Puoi usare {mese}, {sorvegliante}, {assistenti}.</p>' +
+      '<p class="nota" style="margin:10px 0 0">Piè di pagina (vale per tutti i mesi). Vuoto = il testo di sempre. Puoi usare {mese}, {sorvegliante}, {assistenti}. Nel codice le 4 cifre prima del trattino finale (es. 2612-I) seguono da sole il mese del foglio; oppure scrivi {aamm}.</p>' +
       F.PARTI_PIEDE.map((x) => '<div class="pp"><span>' + x[1] + '</span><input type="text" data-cm="piede" data-v="' + x[0] + '" value="' + esc(piede[x[0]] || '') + '" placeholder="' + esc(x[2]) + '"><label style="display:flex;gap:4px;align-items:center;text-transform:none;letter-spacing:0;font-weight:500"><input type="checkbox" data-cm="piedeNo" data-v="' + x[0] + '"' + ((piede.nascosti || []).indexOf(x[0]) >= 0 ? ' checked' : '') + '> nascondi</label></div>').join('') + '</details>';
     // orario e luogo per comitiva
     const L = F.leggiLayout(imp), uscite = [];

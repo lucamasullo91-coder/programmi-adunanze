@@ -12,7 +12,7 @@
   const SALA = '@sala';
   const MARGINI = { standard: { label: 'Standard', pad: '28px 42px 18px' }, stretti: { label: 'Stretti', pad: '18px 24px 12px' }, ampi: { label: 'Ampi', pad: '48px 64px 32px' } };
   const ZONE = [['globale', 'Tutto il foglio'], ['testata', 'Testata e orari'], ['giorni', 'Giorni e settimane'], ['nomi', 'Nomi dei conduttori'], ['orario', 'Orario e luogo'], ['note', 'Note e piè di pagina']];
-  const PARTI_PIEDE = [['titolo', 'A sinistra', 'Programma per le adunanze di servizio'], ['sotto', 'Accanto (mese)', '{mese}'], ['centro', 'Al centro', 'Sorv. del servizio {sorvegliante} · Assistenti {assistenti}'], ['codice', 'A destra (codice)', 'codice del foglio']];
+  const PARTI_PIEDE = [['titolo', 'A sinistra', 'Programma per le adunanze di servizio'], ['sotto', 'Accanto (mese)', '{mese}'], ['centro', 'Al centro', 'Sorv. del servizio {sorvegliante} · Assistenti {assistenti}'], ['codice', 'A destra (codice)', 'es. nptfsmpropgm{aamm}-I']];
   const MIN_SCALA = 0.7, MAX_SCALA = 1.5;
 
   const day = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return { y, m, d, dow: new Date(Date.UTC(y, m - 1, d)).getUTCDay() }; };
@@ -104,7 +104,10 @@
   }
   /* ── piè di pagina (lib/piede-comitive.ts) ── */
   const visibile = (p, k) => !(p.nascosti || []).includes(k);
-  const testoPiede = (p, k, d) => { const t = p[k]; if (!t) return null; return t.replace(/\{mese\}/g, d.mese).replace(/\{sorvegliante\}/g, d.sorvegliante || '').replace(/\{assistenti\}/g, d.assistenti || '').replace(/\s{2,}/g, ' ').trim(); };
+  /** La sigla del foglio segue il mese: {aamm} diventa anno e mese (gennaio 2027 → 2701); in una sigla scritta a mano le 4 cifre
+   *  prima del trattino finale (es. «…2612-I») si aggiornano da sole. */
+  const siglaMese = (t, aamm) => t.replace(/\{aamm\}/g, aamm).replace(/\d{2}\/?\d{2}(?=-[A-Za-z]{1,3}$)/, aamm);
+  const testoPiede = (p, k, d) => { let t = p[k]; if (!t) return null; if (k === 'codice') t = siglaMese(t, d.aamm); return t.replace(/\{mese\}/g, d.mese).replace(/\{sorvegliante\}/g, d.sorvegliante || '').replace(/\{assistenti\}/g, d.assistenti || '').replace(/\s{2,}/g, ' ').trim(); };
 
   /** Dai dati del portale alla forma del foglio di CM. */
   function modello(D) {
@@ -121,7 +124,7 @@
     const settimane = D.settimane.map((w) => ({ id: w.lunedi, lunedi: w.lunedi, nota: w.speciale ? w.speciale.nome : '' }));
     const slots = (F.domeniche || []).filter((r) => !r.nascosta && (r.gruppi || []).length).map((r) => ({ chiave: r.id, data: r.data, ora: ora(r.ora), luogo: r.luogo, conduttore: r.conduttore, esterno: r.esterno, gruppi: r.gruppi, visita: false }));
     return { st, imp: st.impostazioni || {}, persone, uscite, settimane, colonne: (F.colonne || []).slice().sort((a, b) => a.giorno - b.giorno || ora(a.ora).padStart(5, '0').localeCompare(ora(b.ora).padStart(5, '0'))),
-      gruppi: F.gruppi || [], slots, piede: F.piede || {}, cong: F.cong || 'Napoli Pianura Trencia', mese: D.mese };
+      gruppi: F.gruppi || [], slots, piede: F.piede || {}, servizio: F.servizio || null, cong: F.cong || 'Napoli Pianura Trencia', mese: D.mese };
   }
   /** I fratelli che conducono almeno una comitiva del mese (per le versioni personali). */
   function conduttoriComitive(D) {
@@ -136,7 +139,9 @@
     const M = modello(D), sala = chi === SALA, io = sala ? '' : chi || '';
     const imp = M.imp, piede = M.piede;
     const nomeM = MESI[+M.mese.slice(5, 7) - 1];
-    const datiPiede = { mese: titolo(nomeM) + ' ' + M.mese.slice(0, 4), sorvegliante: imp.sorvegliante, assistenti: imp.assistenti };
+    // Sorvegliante del servizio e assistenti: da Ruoli e gruppi (una sola fonte); quelli scritti a mano nelle impostazioni solo se lì manca.
+    const sv = M.servizio || {};
+    const datiPiede = { mese: titolo(nomeM) + ' ' + M.mese.slice(0, 4), aamm: M.mese.slice(2, 4) + M.mese.slice(5, 7), sorvegliante: sv.sorvegliante || imp.sorvegliante, assistenti: sv.sorvegliante ? sv.assistenti : imp.assistenti };
     const colonne = M.colonne, gruppiIds = M.gruppi;
     const forme = formazioni(M.slots, gruppiIds);
     // Domenica: con una comitiva fissa della domenica nel Calendario è una colonna come le altre; altrimenti (es. visita del
@@ -259,7 +264,7 @@
       (visibile(piede, 'titolo') ? '<b>' + esc(testoPiede(piede, 'titolo', datiPiede) || 'Programma per le adunanze di servizio') + '</b>' : '') +
       (visibile(piede, 'sotto') ? '<span>' + esc(testoPiede(piede, 'sotto', datiPiede) || datiPiede.mese) + '</span>' : '') + '</span><span class="sv">' +
       (!visibile(piede, 'centro') ? '' : testoPiede(piede, 'centro', datiPiede) != null ? esc(testoPiede(piede, 'centro', datiPiede)) :
-        (imp.sorvegliante ? 'Sorv. del servizio <b>' + esc(imp.sorvegliante) + '</b>' : '') + (imp.assistenti ? '<i>·</i>Assistenti <b>' + esc(imp.assistenti) + '</b>' : '')) + '</span>' +
+        (datiPiede.sorvegliante ? 'Sorv. del servizio <b>' + esc(datiPiede.sorvegliante) + '</b>' : '') + (datiPiede.assistenti ? '<i>·</i>' + (datiPiede.assistenti.indexOf(',') >= 0 ? 'Assistenti' : 'Assistente') + ' <b>' + esc(datiPiede.assistenti) + '</b>' : '')) + '</span>' +
       (visibile(piede, 'codice') ? '<span class="code">' + esc(testoPiede(piede, 'codice', datiPiede) || codice(M.mese, 'C')) + '</span>' : '') + '</footer></article>';
     return h;
   }

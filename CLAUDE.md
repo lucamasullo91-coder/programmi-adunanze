@@ -150,6 +150,9 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   sezione si chiama «Domenica» come prima, altrimenti «Comitive dei gruppi di servizio» e ogni riquadro dice giorno e ora.
   «Ripeti per il mese» copia la settimana (stessi giorni) sulle settimane ancora senza comitive dei gruppi.
 - Domeniche dei gruppi: lo «schema del mese» mostra chi sta con chi (lettere A, B… con colori); i gruppi possono stare insieme o da soli.
+- **Piè di pagina del foglio comitive**: sorvegliante del servizio e assistenti si leggono da Ruoli e gruppi (`sorveglianteServizio_`,
+  nomi «P. Guerrazzi»); quelli scritti nelle impostazioni del foglio valgono solo se in Ruoli e gruppi manca. Nella sigla a destra
+  (es. «nptfsmpropgm2701-I», I = italiano) le 4 cifre prima del trattino finale seguono da sole anno e mese del foglio (oppure `{aamm}`).
 - **Luoghi**: un solo elenco (Impostazione `comitive:luoghi`): i luoghi delle comitive di congregazione dal Calendario (fissi) più quelli
   aggiunti con «+ Nuovo luogo…» o dal pannello «Luoghi delle comitive»; niente doppioni per maiuscole o spazi. Ogni gruppo può avere un
   luogo predefinito che precompila le sue domeniche (es. Muto → Casa Ricciardi).
