@@ -1558,7 +1558,17 @@ function datiFoglioComitive_(mese, cal, domeniche) {
   const delMese = (cal.comitive || []).filter((c) => lun.some((l) => comitivaValida_(c, piu_(l, off(Number(c.g))))));
   return { colonne: delMese.map((c, i) => ({ id: 'c' + i, giorno: Number(c.g) === 0 ? 7 : Number(c.g), ora: String(c.ora || ''), luogo: String(c.luogo || ''), etichette: etichetteDi_(cal, c) })),
     gruppi: gruppiServizio_(), domeniche: domeniche || domenicheMese_(mese), piede: leggiImpostazione_('comitive:piede', {}), fratelli: fratelli,
+    servizio: sorveglianteServizio_(),
     cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia') };
+}
+/** Sorvegliante del servizio e suoi assistenti, dall'anagrafica (Ruoli e gruppi → «Sorvegliante del servizio»): una sola fonte
+ *  per il piè di pagina del foglio comitive. Nomi come «P. Guerrazzi»; più assistenti separati da virgola. */
+function sorveglianteServizio_() {
+  const x = strutturaMemo_().find((c) => c.tipoRuolo === 'anziani' && c.titolo === 'Sorvegliante del servizio');
+  if (!x) return { sorvegliante: '', assistenti: '' };
+  const breve = (p) => ((p.n || '').trim() ? p.n.trim().charAt(0).toUpperCase() + '. ' : '') + p.cognome;
+  const chi = (v) => persone_().filter((p) => String(p.riga[x.c - 1] || '') === v).sort(perCognome_).map(breve).join(', ');
+  return { sorvegliante: chi('Incaricato'), assistenti: chi('Assistente') };
 }
 /** Il gruppo di cui questa persona è sorvegliante o assistente (colonna «Gruppo di servizio» dei ruoli), oppure ''. */
 function gruppoGuidato_(io) {
