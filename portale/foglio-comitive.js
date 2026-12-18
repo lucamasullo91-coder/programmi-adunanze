@@ -188,7 +188,7 @@
         if (!u) return '<div class="cc vuota" aria-hidden="true"></div>';
         const m = meta(u), me = !!io && u.conduttore_id === io && !u.annullata;
         return '<div class="cc' + (me ? ' me' : '') + (u.annullata ? ' off' : '') + '"' + stileRiquadro(layout, u.id) + '>' + dq(u.data) + '<div class="who">' +
-          (u.annullata ? '<span class="mt">' + esc(u.nota || 'Non si tiene') + '</span><span class="nm da">Non si tiene</span>' : (m ? '<span class="mt">' + esc(m) + '</span>' : '') + nome(u.conduttore_id)) + '</div></div>';
+          (u.annullata ? (u.nota ? '<span class="mt">' + esc(u.nota) + '</span>' : '') + '<span class="nm da">Non si tiene</span>' : (m ? '<span class="mt">' + esc(m) + '</span>' : '') + nome(u.conduttore_id)) + '</div></div>';
       };
       h += '<section class="wk"><h2><b>' + (w + 1) + 'ª settimana</b><i>|</i><span>' + settimanaLabel(s.lunedi) + '</span>' + (s.nota ? '<em class="sp">' + esc(s.nota) + '</em>' : '') + '</h2>' +
         '<div class="cg' + grid + prima.map(card).join('') + altre.map(card).join('') + '</div>';
@@ -365,7 +365,8 @@
         parti.forEach((t) => { t.style.fontSize = ''; });
         const base = parti.map((t) => parseFloat(getComputedStyle(t).fontSize));
         const sfora = () => parti.some((t) => t.scrollWidth > t.clientWidth + 0.5) || el.scrollWidth > el.clientWidth + 0.5;
-        for (let k = 0.96; k >= 0.7 && sfora(); k -= 0.04) parti.forEach((t, i) => { t.style.fontSize = base[i] * k + 'px'; });
+        const min = dentro.length ? 0.7 : 0.58; // i nomi dei gruppi uniti (es. AGNELLO + CIOTOLA + COLASANTE) possono stringersi di più
+        for (let k = 0.96; k >= min && sfora(); k -= 0.04) parti.forEach((t, i) => { t.style.fontSize = base[i] * k + 'px'; });
       });
     };
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(fai);
