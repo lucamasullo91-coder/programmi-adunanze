@@ -177,8 +177,9 @@
     } else h += '<header>' + tit + '</header>';
     // settimana tipo
     h += '<section class="tipo"><div class="lab">Comitive di congregazione · ogni settimana</div><div class="row" style="grid-template-columns:repeat(' + nc + ',minmax(0,1fr))">' +
-      colonne.map((o) => '<div class="tt"><div class="d">' + GIORNI[o.giorno] + '</div><div class="b"><span class="o">' + esc(ora(o.ora)) + '</span>' + (o.luogo ? '<span class="l">' + esc(titolo(o.luogo)) + '</span>' : '') + '</div>' +
-        (o.luogo ? '' : nota27('Luogo comunicato di volta in volta', 'info')) + (o.etichette || []).map((e) => nota27(e.nome, e.icona)).join('') + '</div>').join('') + '</div></section><div class="body">';
+      colonne.map((o) => '<div class="tt"><div class="d">' + GIORNI[o.giorno] + '</div><div class="b"><span class="o">' + esc(ora(o.ora)) + '</span></div>' +
+        (o.luogo ? '<div class="lg"><span>' + esc(titolo(o.luogo)) + '</span></div>' : '<div class="lg">' + ICONE.info + '<span>Luogo comunicato di volta in volta</span></div>') +
+        (o.etichette || []).map((e) => nota27(e.nome, e.icona)).join('') + '</div>').join('') + '</div></section><div class="body">';
     const grid = '" style="grid-template-columns:repeat(' + nc + ',minmax(0,1fr))">';
     M.settimane.forEach((s, w) => {
       const us = M.uscite.filter((u) => u.settimana_id === s.id);
@@ -359,7 +360,7 @@
         const base = parseFloat(getComputedStyle(el).fontSize);
         for (let k = 0.96; k >= 0.72 && el.scrollWidth > el.clientWidth + 0.5; k -= 0.04) el.style.fontSize = base * k + 'px';
       });
-      root.querySelectorAll('.sc .nm, .dform .r .n, .c27 .cc .nm, .c27 .cc .grp, .c27 .cc .gs').forEach((el) => {
+      root.querySelectorAll('.sc .nm, .dform .r .n, .c27 .cc .nm, .c27 .cc .grp, .c27 .cc .gs, .c27 .mio .gq, .c27 .mio .lq').forEach((el) => {
         el.style.fontSize = '';
         const dentro = [...el.querySelectorAll('.fn,.ln')], parti = dentro.length ? dentro : [el];
         parti.forEach((t) => { t.style.fontSize = ''; });

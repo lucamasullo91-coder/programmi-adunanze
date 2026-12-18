@@ -503,21 +503,23 @@
 .cm4 .pgm.c27 .th .mese{margin-top:6px;font-weight:700;font-size:14px;letter-spacing:.12em;color:var(--slate);text-transform:uppercase}
 .cm4 .pgm.c27 .hio{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start}
 .cm4 .pgm.c27 .hio .th{align-items:flex-start;text-align:left}
-.cm4 .pgm.c27 .tipo{margin-top:10px;border-top:2px solid var(--slate);padding-top:8px}
+.cm4 .pgm.c27 .tipo{margin-top:8px;border-top:2px solid var(--slate);padding-top:7px}
 .cm4 .pgm.c27 .tipo .lab{font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--slate);margin-bottom:6px;display:flex;gap:10px;align-items:center}
 .cm4 .pgm.c27 .tipo .lab:after{content:"";flex:1;height:1px;background:var(--rule)}
 .cm4 .pgm.c27 .tipo .row{display:grid;gap:10px}
 .cm4 .pgm.c27 .tt{border-radius:5px;overflow:hidden;border:1px solid var(--goldrule27);background:var(--goldbg27);display:flex;flex-direction:column}
 .cm4 .pgm.c27 .tt .d{background:var(--gold27);color:#fff;font-weight:700;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;padding:4px 12px}
-.cm4 .pgm.c27 .tt .b{padding:5px 12px 6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.cm4 .pgm.c27 .tt .o{font-size:24px;font-weight:800;line-height:1;color:var(--ink2);font-variant-numeric:tabular-nums}
+.cm4 .pgm.c27 .tt .b{padding:6px 12px 3px}
+.cm4 .pgm.c27 .tt .lg{display:flex;align-items:center;gap:5px;padding:0 12px 6px;font-size:11px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:.05em;line-height:1.25}
+.cm4 .pgm.c27 .tt .lg svg{flex:none}
+.cm4 .pgm.c27 .tt .o{font-size:23px;font-weight:800;line-height:1;color:var(--ink2);font-variant-numeric:tabular-nums}
 .cm4 .pgm.c27 .tt .l{font-size:11px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:.06em}
-.cm4 .pgm.c27 .tt .z{display:flex;align-items:center;gap:5px;padding:0 12px 8px;margin-top:-2px;font-size:10px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:.05em}
+.cm4 .pgm.c27 .tt .z{display:flex;align-items:center;gap:5px;padding:0 12px 7px;margin-top:0;font-size:10px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:.05em}
 .cm4 .pgm.c27 .tt .z svg{flex:none}
-.cm4 .pgm.c27 .tt .z span{max-width:170px;line-height:1.25}
-.cm4 .pgm.c27 .tt .z + .z{margin-top:-4px}
+.cm4 .pgm.c27 .tt .z span{line-height:1.25}
+.cm4 .pgm.c27 .tt .z + .z{margin-top:-3px}
 .cm4 .pgm.c27 .body{flex:1;display:flex;flex-direction:column}
-.cm4 .pgm.c27 .wk h2{margin:4px 0 2px;font-size:12px;font-weight:400;color:var(--slate);letter-spacing:.1em;text-transform:uppercase;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--slate);padding-bottom:4px}
+.cm4 .pgm.c27 .wk h2{margin:3px 0 2px;font-size:12px;font-weight:400;color:var(--slate);letter-spacing:.1em;text-transform:uppercase;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--slate);padding-bottom:4px}
 .cm4 .pgm.c27 .wk h2 b{font-weight:700;letter-spacing:.08em}
 .cm4 .pgm.c27 .wk h2 i{font-style:normal;color:#9aa3ad}
 .cm4 .pgm.c27 .wk h2 .sp{margin-left:auto;font-style:normal;font-size:9px;font-weight:700;letter-spacing:.06em;color:#9A6A00;background:#FBF1DC;border-left:3px solid #D48F00;border-radius:3px;padding:3px 8px}
@@ -556,7 +558,7 @@
 .cm4 .pgm.c27 .mio .x{min-width:0}
 .cm4 .pgm.c27 .mio .x .o{display:block;font-size:15px;font-weight:800;line-height:1;color:var(--ink2)}
 .cm4 .pgm.c27 .mio .x span{display:block;font-size:8.8px;color:var(--slate);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cm4 .pgm.c27 .mio .x .gq{font-weight:800;font-size:9px;letter-spacing:.03em;margin-top:2px;color:var(--gold27)}
+.cm4 .pgm.c27 .mio .x .gq{font-weight:800;font-size:8.4px;letter-spacing:0;margin-top:2px;color:var(--gold27);text-overflow:clip}
 .cm4 .pgm.c27 .mio .mt.g .x .gq{color:var(--plum27)}
 .cm4 .pgm.c27 .mio .vuoto{grid-column:1/-1;font-size:11px;color:var(--slate)}
 .cm4 .pgm.c27 .pgm-foot{margin-top:auto}
@@ -567,7 +569,8 @@
 .cm4 .pgm.c27.w5 .mio .ml{grid-template-columns:repeat(4,minmax(0,1fr))}
 .cm4 .pgm.c27.w5 .mio{padding:6px 10px 8px}
 .cm4 .pgm.c27.w5 .mio .mt{padding:3px 5px}
-.cm4 .pgm.c27.w5 .tt .b{padding:4px 12px 4px}
+.cm4 .pgm.c27.w5 .tt .b{padding:4px 12px 2px}
+.cm4 .pgm.c27.w5 .tt .lg{padding-bottom:4px}
 .cm4 .pgm.c27.w5 .tt .z{padding-bottom:6px}
 .cm4 .pgm.c27.w5 .th .mese{margin-top:4px}
 .cm4 .pgm.c27.w5 .dq b{font-size:18px}
