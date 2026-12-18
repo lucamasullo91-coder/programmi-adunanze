@@ -198,8 +198,9 @@ th.ro,thead tr.t th.ro,thead tr.r th.ro{opacity:.45}
 .res .i b{color:var(--c);font-size:12px;letter-spacing:.06em}
 .res .i span{color:var(--ink)}
 .cal{display:grid;gap:6px;margin-bottom:14px}
-.etq{display:inline-block;font-style:normal;font-weight:600;font-size:11px;line-height:1.25;padding:2px 7px;border-radius:4px;white-space:normal}
-.sd-box .etq{font-size:9.5px;margin-top:4px;align-self:flex-start;letter-spacing:.02em}
+.etq{display:inline-flex;gap:4px;align-items:center;font-style:normal;font-weight:700;font-size:11px;line-height:1.25;text-transform:uppercase;letter-spacing:.04em;color:var(--slate,#4D5A68);white-space:normal}
+.etq svg{flex:none}
+.sd-box .etq{font-size:9px;margin-top:4px;align-self:flex-start;color:#fff;white-space:normal}
 .etq-sc{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
 .cal .r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--rule);border-radius:6px;padding:8px;background:#fff;font-size:13px}
 .cal input,.cal select{border:1px solid var(--rule);border-radius:5px;padding:6px;font-size:13.5px}
@@ -403,7 +404,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
         r += '<div class="sd-sep">Disponibilità comitive</div>' + w.comitive.map(function (c) {
           if (c.annullata) return '<div class="sd-row off"><div class="sd-box sd-com"><small>COMITIVA · ' + esc(c.ora) + '</small><b>' + esc(c.etichetta) + '</b><span class="det">' + esc(c.luogo) + '</span></div>' +
             '<span class="sd-motivo">' + esc(c.motivo || 'Non si tiene') + '</span></div>';
-          return '<div class="sd-row"><div class="sd-box sd-com"><small>COMITIVA · ' + esc(c.ora) + (c.nuova ? '<span class="sd-new">NUOVA</span>' : '') + '</small><b>' + esc(c.etichetta) + '</b>' + (c.luogo ? '<span class="det">' + esc(c.luogo) + '</span>' : '') + (c.etichette || []).map(function (e) { return '<em class="etq" style="background:' + esc(e.sfondo) + ';color:' + esc(e.testo) + '">' + esc(e.nome) + '</em>'; }).join('') + '</div>' +
+          return '<div class="sd-row"><div class="sd-box sd-com"><small>COMITIVA · ' + esc(c.ora) + (c.nuova ? '<span class="sd-new">NUOVA</span>' : '') + '</small><b>' + esc(c.etichetta) + '</b>' + (c.luogo ? '<span class="det">' + esc(c.luogo) + '</span>' : '') + (c.etichette || []).map(function (e) { return '' + etqHtml(e) + ''; }).join('') + '</div>' +
             '<button class="sd-btn si' + (sc[c.k] ? ' on' : '') + '" data-sk="' + esc(c.k) + '">POSSO CONDURRE</button></div>';
         }).join('');
       }
@@ -590,6 +591,12 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
 
   /* ── calendario (solo Luca) ── */
   var GG = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+  /** Una nota delle comitive (es. Zoom): icona + testo, colori neutri. */
+  function etqHtml(e) {
+    var ic = e.icona || (/zoom/i.test(e.nome || '') ? 'video' : 'info');
+    return '<em class="etq">' + (ic === 'video' ? '<svg width="13" height="13" viewBox="0 -2.5 15 15" aria-hidden="true"><rect x="0.6" y="0.6" width="9.8" height="8.8" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M11 3.6 14.4 1.6v6.8L11 6.4z" fill="currentColor"/></svg>' : ic === 'info' ? '<svg width="13" height="13" viewBox="0 0 15 15" aria-hidden="true"><circle cx="7.5" cy="7.5" r="6.6" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="7.5" cy="4.5" r="1" fill="currentColor"/><path d="M7.5 6.7v4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>' : '') + esc(e.nome) + '</em>';
+  }
+  window.etqHtml = etqHtml;
   function selG(id, g) { return '<select data-cf="' + id + '">' + GG.map(function (x, i) { return '<option value="' + i + '"' + (Number(g) === i ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>'; }
   function calendarioV() {
     var h = testata('Calendario', 'Orari e settimane speciali', 'home');
@@ -608,19 +615,20 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
           ' <label><input type="checkbox" data-cf="s' + i + '.comitive"' + (p.comitive !== false ? ' checked' : '') + '> comitive</label> <button class="btn small soft" data-crm="speciali.' + i + '">Togli</button></div>';
       }).join('') + '</div><button class="btn small soft" data-cadd="speciali">+ Settimana speciale</button>';
     var ET = C.etichette || [];
-    h += '<h3 class="t">Comitive di congregazione</h3><p class="nota">«Dal» e «fino al» sono facoltativi: servono quando cambiano giorni e orari (per esempio le vecchie comitive fino al 3 gennaio, le nuove dal 4 gennaio). Il luogo si può lasciare vuoto (es. a rotazione): sul foglio non si scrive nulla e lo scegli settimana per settimana dal programma. Le etichette si aggiungono sotto il luogo.</p><div class="cal">' +
+    h += '<h3 class="t">Comitive di congregazione</h3><p class="nota">«Dal» e «fino al» sono facoltativi: servono quando cambiano giorni e orari (per esempio le vecchie comitive fino al 3 gennaio, le nuove dal 4 gennaio). Il luogo si può lasciare vuoto (es. a rotazione): sul foglio non si scrive nulla e lo scegli settimana per settimana dal programma. Le note (es. Zoom) si scelgono qui sotto.</p><div class="cal">' +
       (C.comitive || []).map(function (p, i) {
         var mie = p.etichette || [];
         return '<div class="r">' + selG('c' + i + '.g', p.g) + ' ore <input size="5" data-cf="c' + i + '.ora" value="' + esc(p.ora) + '"> · <input data-cf="c' + i + '.luogo" value="' + esc(p.luogo || '') + '" placeholder="Luogo (anche vuoto)">' +
           ' · dal <input type="date" data-cf="c' + i + '.dal" value="' + esc(p.dal || '') + '"> fino al <input type="date" data-cf="c' + i + '.al" value="' + esc(p.al || '') + '">' +
-          ET.map(function (e) { return ' <label class="etq-sc"><input type="checkbox" data-cet="' + i + '" data-e="' + esc(e.id) + '"' + (mie.indexOf(e.id) >= 0 ? ' checked' : '') + '> <em class="etq" style="background:' + esc(e.sfondo) + ';color:' + esc(e.testo) + '">' + esc(e.nome) + '</em></label>'; }).join('') +
+          ET.map(function (e) { return ' <label class="etq-sc"><input type="checkbox" data-cet="' + i + '" data-e="' + esc(e.id) + '"' + (mie.indexOf(e.id) >= 0 ? ' checked' : '') + '> ' + etqHtml(e) + '</label>'; }).join('') +
           ' <button class="btn small soft" data-crm="comitive.' + i + '">Togli</button></div>';
       }).join('') + '</div><button class="btn small soft" data-cadd="comitive">+ Comitiva</button>';
-    h += '<h3 class="t">Etichette delle comitive</h3><p class="nota">Un riquadrino colorato sotto il luogo, sul foglio, in bacheca e nel sondaggio (es. «Possibilità di collegamento tramite Zoom», sfondo blu e scritta bianca). Scegli qui testo e colori, poi spunta l\'etichetta nelle comitive sopra.</p><div class="cal">' +
+    h += '<h3 class="t">Note delle comitive</h3><p class="nota">Una riga sotto l\'ora, nella settimana tipo del foglio, in bacheca e nel sondaggio (es. «Possibilità di collegamento tramite Zoom» con la videocamera). Scegli testo e icona, poi spunta la nota nelle comitive sopra. Quando il luogo è vuoto, il foglio scrive da solo «Luogo comunicato di volta in volta» con la «i».</p><div class="cal">' +
       ET.map(function (e, i) {
-        return '<div class="r"><input data-cf="e' + i + '.nome" value="' + esc(e.nome) + '" placeholder="Testo dell\'etichetta" style="min-width:280px"> · sfondo <input type="color" data-cf="e' + i + '.sfondo" value="' + esc(e.sfondo || '#0B5CFF') + '"> testo <input type="color" data-cf="e' + i + '.testo" value="' + esc(e.testo || '#FFFFFF') + '">' +
-          ' <em class="etq" style="background:' + esc(e.sfondo) + ';color:' + esc(e.testo) + '">' + esc(e.nome || 'Anteprima') + '</em> <button class="btn small soft" data-crm="etichette.' + i + '">Togli</button></div>';
-      }).join('') + '</div><button class="btn small soft" data-cadd="etichette">+ Etichetta</button>';
+        var ic = e.icona || (/zoom/i.test(e.nome || '') ? 'video' : 'info');
+        return '<div class="r"><input data-cf="e' + i + '.nome" value="' + esc(e.nome) + '" placeholder="Testo della nota" style="min-width:280px"> · icona <select data-cf="e' + i + '.icona">' + [['video', 'Videocamera'], ['info', 'Informazioni (i)'], ['no', 'Nessuna']].map(function (o) { return '<option value="' + o[0] + '"' + (ic === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+          ' ' + etqHtml({ nome: e.nome || 'Anteprima', icona: ic }) + ' <button class="btn small soft" data-crm="etichette.' + i + '">Togli</button></div>';
+      }).join('') + '</div><button class="btn small soft" data-cadd="etichette">+ Nota</button>';
     var TV = { annullata: 'Comitiva annullata', aggiunta: 'Comitiva aggiunta', spostata: 'Adunanza spostata', cambiata: 'Comitiva cambiata' };
     h += '<h3 class="t">Variazioni</h3><p class="nota">Valgono per il sondaggio, il programma delle comitive e la turnazione reparti. Una comitiva annullata resta nel sondaggio e nel programma, grigia e con il motivo. Se cambi qualcosa a sondaggio già inviato, in «Invio dei link» trovi chi avvisare.</p><div class="cal">' +
       (C.variazioni || []).map(function (v, i) {
@@ -654,7 +662,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     app.querySelectorAll('[data-cf]').forEach(function (el) {
       var k = el.dataset.cf, m = /^([pscve])(\d+)\.(.+)$/.exec(k); if (!m) return;
       var arr = m[1] === 'p' ? C.periodi : m[1] === 's' ? C.speciali : m[1] === 'v' ? C.variazioni : m[1] === 'e' ? C.etichette : C.comitive, o = arr[Number(m[2])], path = m[3].split('.');
-      var v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' && m[1] !== 'v' ? Number(el.value) : el.value;
+      var v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' && m[1] !== 'v' && m[1] !== 'e' ? Number(el.value) : el.value;
       if (path.length === 2) o[path[0]][path[1]] = v; else o[path[0]] = v;
     });
     (C.comitive || []).forEach(function (c, i) {
@@ -973,7 +981,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     if (u.dataset.cadd) {
       leggiCal();
       var nuovo = { periodi: { dal: '', infra: { g: 3, ora: '19:30' }, fs: { g: 0, ora: '' } }, speciali: { lunedi: '', nome: '', luogo: '', adunanze: false, comitive: true }, comitive: { g: 4, ora: '9:30', luogo: '' },
-        etichette: { id: 'e' + Date.now().toString(36), nome: '', sfondo: '#0B5CFF', testo: '#FFFFFF' } }[u.dataset.cadd];
+        etichette: { id: 'e' + Date.now().toString(36), nome: '', icona: 'info' } }[u.dataset.cadd];
       (S.cal[u.dataset.cadd] = S.cal[u.dataset.cadd] || []).push(nuovo); return disegna();
     }
     if (u.dataset.crm) {

@@ -492,3 +492,94 @@
 /* Etichette delle comitive (Calendario → Etichette): riquadrino con i colori scelti, sotto il luogo nella testata */
 .cm4 .pgm.com .pgm-head .o.n{align-content:start}
 .cm4 .etq{display:inline-block;justify-self:start;font-style:normal;font-weight:600;font-size:calc(7.8px * var(--z-orario, 1));line-height:1.2;letter-spacing:.02em;padding:2.5px 6px 2px;border-radius:3px;margin-top:3px;white-space:normal}
+
+/* ── Foglio comitive 2027 (impaginazione «schede»): settimana tipo, congregazione in oro, gruppi in viola, riquadri tutti uguali ── */
+.cm4 .pgm.c27{--gold27:#A86F00;--goldbg27:#FBF4E4;--goldrule27:#EAD9A0;--plum27:#521F46;--plumrule27:#E1D5DE;padding-top:20px;padding-bottom:14px}
+.cm4 .pgm.c27 .th{display:flex;flex-direction:column;align-items:center;text-align:center}
+.cm4 .pgm.c27 .th .cong{font-size:10px;font-weight:600;letter-spacing:.32em;color:var(--slate);text-transform:uppercase}
+.cm4 .pgm.c27 .th .gold{width:116px;height:3px;background:var(--gold);border-radius:2px;margin:6px 0 7px}
+.cm4 .pgm.c27 .th .kick{font-size:10.5px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--rust)}
+.cm4 .pgm.c27 .th h1{margin:2px 0 0;font-weight:800;font-size:29px;line-height:1;color:var(--rust);text-transform:uppercase}
+.cm4 .pgm.c27 .th .mese{margin-top:6px;font-weight:700;font-size:14px;letter-spacing:.12em;color:var(--slate);text-transform:uppercase}
+.cm4 .pgm.c27 .hio{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start}
+.cm4 .pgm.c27 .hio .th{align-items:flex-start;text-align:left}
+.cm4 .pgm.c27 .tipo{margin-top:10px;border-top:2px solid var(--slate);padding-top:8px}
+.cm4 .pgm.c27 .tipo .lab{font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--slate);margin-bottom:6px;display:flex;gap:10px;align-items:center}
+.cm4 .pgm.c27 .tipo .lab:after{content:"";flex:1;height:1px;background:var(--rule)}
+.cm4 .pgm.c27 .tipo .row{display:grid;gap:10px}
+.cm4 .pgm.c27 .tt{border-radius:5px;overflow:hidden;border:1px solid var(--goldrule27);background:var(--goldbg27);display:flex;flex-direction:column}
+.cm4 .pgm.c27 .tt .d{background:var(--gold27);color:#fff;font-weight:700;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;padding:4px 12px}
+.cm4 .pgm.c27 .tt .b{padding:5px 12px 6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.cm4 .pgm.c27 .tt .o{font-size:24px;font-weight:800;line-height:1;color:var(--ink2);font-variant-numeric:tabular-nums}
+.cm4 .pgm.c27 .tt .l{font-size:11px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:.06em}
+.cm4 .pgm.c27 .tt .z{display:flex;align-items:center;gap:5px;padding:0 12px 8px;margin-top:-2px;font-size:10px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:.05em}
+.cm4 .pgm.c27 .tt .z svg{flex:none}
+.cm4 .pgm.c27 .tt .z span{max-width:170px;line-height:1.25}
+.cm4 .pgm.c27 .tt .z + .z{margin-top:-4px}
+.cm4 .pgm.c27 .body{flex:1;display:flex;flex-direction:column}
+.cm4 .pgm.c27 .wk h2{margin:4px 0 2px;font-size:12px;font-weight:400;color:var(--slate);letter-spacing:.1em;text-transform:uppercase;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--slate);padding-bottom:4px}
+.cm4 .pgm.c27 .wk h2 b{font-weight:700;letter-spacing:.08em}
+.cm4 .pgm.c27 .wk h2 i{font-style:normal;color:#9aa3ad}
+.cm4 .pgm.c27 .wk h2 .sp{margin-left:auto;font-style:normal;font-size:9px;font-weight:700;letter-spacing:.06em;color:#9A6A00;background:#FBF1DC;border-left:3px solid #D48F00;border-radius:3px;padding:3px 8px}
+.cm4 .pgm.c27 .cg{display:grid;gap:0 14px}
+.cm4 .pgm.c27 .cc{display:grid;grid-template-columns:44px minmax(0,1fr);gap:11px;align-items:center;height:54px;padding:0 8px 0 0;border-bottom:1px solid var(--rule);box-sizing:border-box}
+.cm4 .pgm.c27 .cc.vuota{border-bottom-color:transparent}
+.cm4 .pgm.c27 .dq{width:44px;height:44px;border-radius:4px;background:var(--gold27);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.cm4 .pgm.c27 .dq small{font-size:8.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#fff}
+.cm4 .pgm.c27 .dq b{font-size:22px;font-weight:800;margin-top:2px;color:#fff}
+.cm4 .pgm.c27 .who{display:flex;flex-direction:column;line-height:1.12;min-width:0}
+.cm4 .pgm.c27 .who .mt{font-size:9.6px;font-weight:600;color:var(--gold27);margin-bottom:2px;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm4 .pgm.c27 .who .nm{white-space:nowrap;overflow:hidden;line-height:1.1}
+.cm4 .pgm.c27 .who .fn{font-size:12.5px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:.03em}
+.cm4 .pgm.c27 .who .ln{font-size:16px;font-weight:800;color:var(--ink2);text-transform:uppercase}
+.cm4 .pgm.c27 .who .nm.da{font-size:10px;font-weight:700;color:var(--slate);letter-spacing:.06em;text-transform:uppercase}
+.cm4 .pgm.c27 .cc.off .dq{background:#B9B2A3}
+.cm4 .pgm.c27 .cc.off .mt{color:var(--slate)}
+.cm4 .pgm.c27 .cc.me{background:#FFF6DA;box-shadow:inset 3px 0 0 var(--gold);padding-left:8px;grid-template-columns:44px minmax(0,1fr)}
+.cm4 .pgm.c27 .gh{margin:5px 0 0;font-size:9.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--plum27);border-bottom:1px solid var(--plum27);padding-bottom:3px}
+.cm4 .pgm.c27 .cc.gc{border-bottom-color:var(--plumrule27)}
+.cm4 .pgm.c27 .cc.gc .dq{background:var(--plum27)}
+.cm4 .pgm.c27 .cc.gc .grp{font-size:10.5px;line-height:1.15;font-weight:800;color:var(--plum27);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;overflow:hidden}
+.cm4 .pgm.c27 .cc.gc .mt{color:var(--slate);margin:0 0 2px}
+.cm4 .pgm.c27 .cc.gc .gs{font-size:15px;font-weight:800;color:var(--plum27);text-transform:uppercase;letter-spacing:.01em;line-height:1.1;white-space:nowrap;overflow:hidden}
+/* Quando sono in programma */
+.cm4 .pgm.c27 .mio{background:#FFFBEF;border:1px solid var(--goldrule27);border-left:4px solid var(--gold);border-radius:3px;padding:8px 12px 10px}
+.cm4 .pgm.c27 .mio .mh{font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#9A7A1E;display:flex;justify-content:space-between}
+.cm4 .pgm.c27 .mio .mn{font-size:12.5px;font-weight:600;text-transform:uppercase;color:var(--slate);margin:1px 0 5px}
+.cm4 .pgm.c27 .mio .mn b{font-size:15px;font-weight:800;color:var(--ink2)}
+.cm4 .pgm.c27 .mio .ml{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.cm4 .pgm.c27 .mio .mt{display:grid;grid-template-columns:34px minmax(0,1fr);gap:7px;align-items:start;background:#fff;border:1px solid #EFE2B8;border-radius:3px;padding:4px 6px}
+.cm4 .pgm.c27 .mio .mt .dq{width:34px;height:34px}
+.cm4 .pgm.c27 .mio .mt .dq small{font-size:7px}
+.cm4 .pgm.c27 .mio .mt .dq b{font-size:16px;margin-top:1px}
+.cm4 .pgm.c27 .mio .mt.g .dq{background:var(--plum27)}
+.cm4 .pgm.c27 .mio .x{min-width:0}
+.cm4 .pgm.c27 .mio .x .o{display:block;font-size:15px;font-weight:800;line-height:1;color:var(--ink2)}
+.cm4 .pgm.c27 .mio .x span{display:block;font-size:8.8px;color:var(--slate);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm4 .pgm.c27 .mio .x .gq{font-weight:800;font-size:9px;letter-spacing:.03em;margin-top:2px;color:var(--gold27)}
+.cm4 .pgm.c27 .mio .mt.g .x .gq{color:var(--plum27)}
+.cm4 .pgm.c27 .mio .vuoto{grid-column:1/-1;font-size:11px;color:var(--slate)}
+.cm4 .pgm.c27 .pgm-foot{margin-top:auto}
+/* mesi con 5 settimane: tutto un po' più compatto, sempre in un A4 */
+.cm4 .pgm.c27.w5 .cc{height:42px;grid-template-columns:36px minmax(0,1fr);gap:9px}
+.cm4 .pgm.c27.w5 .dq{width:36px;height:36px}
+.cm4 .pgm.c27.w5 .cc.me{grid-template-columns:36px minmax(0,1fr)}
+.cm4 .pgm.c27.w5 .mio .ml{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cm4 .pgm.c27.w5 .mio{padding:6px 10px 8px}
+.cm4 .pgm.c27.w5 .mio .mt{padding:3px 5px}
+.cm4 .pgm.c27.w5 .tt .b{padding:4px 12px 4px}
+.cm4 .pgm.c27.w5 .tt .z{padding-bottom:6px}
+.cm4 .pgm.c27.w5 .th .mese{margin-top:4px}
+.cm4 .pgm.c27.w5 .dq b{font-size:18px}
+.cm4 .pgm.c27.w5 .dq small{font-size:7.5px}
+.cm4 .pgm.c27.w5 .who .ln{font-size:14px}
+.cm4 .pgm.c27.w5 .who .fn{font-size:11px}
+.cm4 .pgm.c27.w5 .cc.gc .gs{font-size:13px}
+.cm4 .pgm.c27.w5 .cc.gc .grp{font-size:9.5px}
+.cm4 .pgm.c27.w5 .who .mt{font-size:8.5px;margin-bottom:1px}
+.cm4 .pgm.c27.w5 .who{line-height:1.05}
+.cm4 .pgm.c27.w5 .wk h2{margin:3px 0 1px;font-size:11px;padding-bottom:3px}
+.cm4 .pgm.c27.w5 .gh{margin-top:3px;font-size:8.5px}
+.cm4 .pgm.c27.w5 .tipo{margin-top:8px;padding-top:6px}
+.cm4 .pgm.c27.w5 .tt .o{font-size:20px}
+.cm4 .pgm.c27.w5 .th h1{font-size:26px}
