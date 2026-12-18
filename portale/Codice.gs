@@ -729,7 +729,10 @@ function comitivaValida_(c, data) { return (!c.dal || data >= c.dal) && (!c.al |
 /** Le etichette di una comitiva fissa (es. «Possibilità di collegamento tramite Zoom»), lette dall'elenco del Calendario. */
 function etichetteDi_(cal, c) {
   const E = cal.etichette || [];
-  return (c.etichette || []).map((id) => E.find((e) => e.id === id)).filter(Boolean).map((e) => ({ id: e.id, nome: e.nome, sfondo: e.sfondo, testo: e.testo }));
+  return (c.etichette || []).map((id) => E.find((e) => e.id === id)).filter(Boolean).map((e) => ({ id: e.id, nome: e.nome, icona: iconaEtichetta_(e) }));
+}
+/** L'icona di un'etichetta: video (videocamera), info (i) o nessuna. Senza scelta: video se parla di Zoom, altrimenti info. */
+function iconaEtichetta_(e) { return ['video', 'info', 'no'].indexOf(e.icona) >= 0 ? e.icona : (/zoom/i.test(e.nome || '') ? 'video' : 'info');
 }
 function nomeMese_(mese) { return MESI_LUNGHI_[Number(mese.slice(5, 7)) - 1] + ' ' + mese.slice(0, 4); }
 
@@ -979,10 +982,9 @@ function salvaCalendario(k, cal) {
   const adesso = Utilities.formatDate(new Date(), 'Europe/Rome', "yyyy-MM-dd'T'HH:mm:ss");
   cal.variazioni = (cal.variazioni || []).filter((v) => v && v.data && v.tipo);
   cal.variazioni.forEach((v) => { if (!v.creata) v.creata = adesso; });
-  const colore = (x, d) => (/^#[0-9a-fA-F]{6}$/.test(String(x || '')) ? String(x).toUpperCase() : d);
   cal.etichette = (cal.etichette || []).filter((e) => e && String(e.nome || '').trim()).map((e) => ({
     id: String(e.id || ('e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5))), nome: String(e.nome).trim().slice(0, 80),
-    sfondo: colore(e.sfondo, '#0B5CFF'), testo: colore(e.testo, '#FFFFFF') }));
+    icona: iconaEtichetta_(e) }));
   const giuste = cal.etichette.map((e) => e.id), giorno = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '');
   cal.comitive = (cal.comitive || []).map((c) => {
     const x = { g: Number(c.g) || 0, ora: String(c.ora || '').trim(), luogo: String(c.luogo || '').trim() };
@@ -1541,10 +1543,96 @@ function comitive(k, mese) {
     offerte: offerte, risposto: risposto, previsti: Object.keys(rd.previsti), storico: storico, stato: stato,
     sedi: luoghiComitive_(cal).elenco, luoghi: luoghiComitive_(cal),
     foglio: datiFoglioComitive_(mese, cal), puoTutto: true,
+    gruppiImp: impGruppi_() || {}, gruppiMese: leggiImpostazione_('gruppi:' + mese, { unioni: {}, ritocchi: {} }),
+    gruppiVecchi: !!((leggiImpostazione_('domeniche:' + mese, null) || {}).righe || []).length && !leggiImpostazione_('gruppi:' + mese, null),
   };
 }
 /** Le domeniche dei gruppi di un mese: una riga per comitiva { id, data, ora, luogo, gruppi:[nomi], conduttore, esterno, nascosta }. */
-function domenicheMese_(mese) { return (leggiImpostazione_('domeniche:' + mese, { righe: [] }).righe || []); }
+function domenicheMese_(mese) {
+  // Mesi compilati con il sistema di prima (domeniche:<mese>) restano come sono; dagli altri le comitive nascono dalle impostazioni dei gruppi.
+  const vecchie = leggiImpostazione_('domeniche:' + mese, null);
+  if (vecchie && (vecchie.righe || []).length && !leggiImpostazione_('gruppi:' + mese, null)) return vecchie.righe;
+  const r = righeGruppi_(mese, leggiImpostazione_('calendario', CALENDARIO_BASE_));
+  return r || ((vecchie && vecchie.righe) || []);
+}
+/* ── Comitive dei gruppi di servizio ──
+ * Impostazioni (comitive:gruppi), valgono per tutti i mesi: { gruppo: { g: giorno 0-6, ora, luogo, con: gruppo con cui sta di solito } }.
+ * Mese (gruppi:<mese>): solo quello che si cambia a mano. unioni = { lunedì: [[gruppi], …] } (chi sta con chi quella settimana);
+ * ritocchi = { 'lunedì|Gruppo+Gruppo': { data, ora, luogo, cond, esterno, off } }. Le settimane non toccate seguono le impostazioni.
+ * Stessa logica in comitive.js (righeGruppi), per vedere subito i cambi nella pagina. */
+function impGruppi_() { return leggiImpostazione_('comitive:gruppi', null); }
+function formazioniBase_(gruppi, imp) {
+  const fatti = {}, out = [];
+  gruppi.forEach((g) => {
+    if (fatti[g]) return;
+    const f = [g]; fatti[g] = true;
+    gruppi.forEach((h) => { if (!fatti[h] && (imp[h].con === g || imp[g].con === h || (imp[g].con && imp[h].con === imp[g].con))) { f.push(h); fatti[h] = true; } });
+    out.push(f);
+  });
+  return out;
+}
+function righeGruppi_(mese, cal) {
+  const imp = impGruppi_();
+  if (!imp) return null;
+  const gruppi = gruppiServizio_().filter((g) => imp[g] && imp[g].g !== '' && imp[g].g != null);
+  const st = leggiImpostazione_('gruppi:' + mese, {}), unioni = st.unioni || {}, ritocchi = st.ritocchi || {};
+  const out = [];
+  settimane_(cal, mese).forEach((w) => {
+    if (w.speciale && w.speciale.comitive === false) return;
+    // le unioni della settimana; un gruppo che non c'è (es. attivato dopo) sta da solo
+    const forme = unioni[w.lunedi] ? unioni[w.lunedi].map((f) => f.slice()) : formazioniBase_(gruppi, imp);
+    gruppi.forEach((g) => { if (!forme.some((f) => f.indexOf(g) >= 0)) forme.push([g]); });
+    forme.forEach((f0) => {
+      const f = f0.filter((g) => gruppi.indexOf(g) >= 0).sort((a, b) => gruppi.indexOf(a) - gruppi.indexOf(b));
+      if (!f.length) return;
+      const b = imp[f[0]], k = w.lunedi + '|' + f.join('+'), r = ritocchi[k] || {};
+      out.push({ id: k, lun: w.lunedi, data: r.data || piu_(w.lunedi, (Number(b.g) + 6) % 7), ora: r.ora || String(b.ora || ''), luogo: r.luogo != null && r.luogo !== '' ? r.luogo : String(b.luogo || ''),
+        gruppi: f, n: 1, conduttore: r.cond || '', esterno: r.esterno || '', nascosta: !!r.off });
+    });
+  });
+  return out.sort((a, b) => (a.data + pad_(a.ora)).localeCompare(b.data + pad_(b.ora)));
+}
+/** Impostazioni dei gruppi (chi cura le comitive). */
+function salvaImpGruppi(k, imp) {
+  const io = richiediAmbito_(k, 'comitive');
+  const gruppi = gruppiServizio_(), out = {};
+  gruppi.forEach((g) => {
+    const x = (imp || {})[g]; if (!x) return;
+    const giorno = x.g === '' || x.g == null ? '' : Number(x.g);
+    out[g] = { g: giorno === '' || (giorno >= 0 && giorno <= 6) ? giorno : '', ora: /^\d{1,2}:\d{2}$/.test(String(x.ora || '')) ? String(x.ora) : '', luogo: pulisciLuogo_(x.luogo),
+      con: gruppi.indexOf(x.con) >= 0 && x.con !== g ? x.con : '' };
+  });
+  scriviImpostazione_('comitive:gruppi', out);
+  registroUnaVolta_(io, 'comitive', 'impostazioni delle comitive dei gruppi');
+  return out;
+}
+/** Il mese delle comitive dei gruppi: unioni e ritocchi. Restituisce le righe calcolate. */
+function salvaGruppiMese(k, mese, st) {
+  const io = richiediAmbito_(k, 'comitive');
+  if (!/^\d{4}-\d{2}$/.test(mese || '')) throw new Error('Mese non valido.');
+  const gruppi = gruppiServizio_(), data = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '');
+  const unioni = {}, ritocchi = {};
+  Object.keys((st && st.unioni) || {}).forEach((lun) => {
+    if (!data(lun)) return;
+    unioni[lun] = (st.unioni[lun] || []).map((f) => (f || []).filter((g) => gruppi.indexOf(g) >= 0)).filter((f) => f.length);
+  });
+  Object.keys((st && st.ritocchi) || {}).forEach((kk) => {
+    const r = st.ritocchi[kk] || {}, x = {};
+    if (data(r.data)) x.data = r.data;
+    if (/^\d{1,2}:\d{2}$/.test(String(r.ora || ''))) x.ora = r.ora;
+    if (String(r.luogo || '').trim()) x.luogo = pulisciLuogo_(r.luogo);
+    if (r.cond) x.cond = String(r.cond).slice(0, 20);
+    if (String(r.esterno || '').trim()) x.esterno = String(r.esterno).trim().slice(0, 60);
+    if (r.off) x.off = true;
+    if (Object.keys(x).length) ritocchi[kk] = x;
+  });
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    scriviImpostazione_('gruppi:' + mese, { unioni: unioni, ritocchi: ritocchi });
+    registroUnaVolta_(io, 'comitive', 'comitive dei gruppi di ' + nomeMese_(mese));
+  } finally { lock.releaseLock(); }
+  return { righe: domenicheMese_(mese) };
+}
 /** I gruppi di servizio, dall'anagrafica (colonna Gruppo), in ordine. */
 function gruppiServizio_() {
   return persone_().map((p) => p.gruppo).filter((g, i, a) => g && a.indexOf(g) === i).sort((a, b) => a.localeCompare(b, 'it', { numeric: true }));
@@ -1629,6 +1717,7 @@ function luoghiComitive_(cal) {
   const metti = (a, x) => { x = pulisciLuogo_(x); if (x && !a.some((y) => y.toLowerCase() === x.toLowerCase())) a.push(x); };
   (cal.comitive || []).forEach((c) => { metti(fissi, c.luogo); metti(elenco, c.luogo); });
   (L.elenco || []).forEach((x) => metti(elenco, x));
+  const ig = impGruppi_() || {}; Object.keys(ig).forEach((g) => metti(elenco, ig[g].luogo));
   const predefiniti = {};
   Object.keys(L.predefiniti || {}).forEach((g) => { const x = elenco.find((y) => y.toLowerCase() === pulisciLuogo_(L.predefiniti[g]).toLowerCase()); if (x) predefiniti[g] = x; });
   return { elenco: elenco, fissi: fissi, predefiniti: predefiniti };

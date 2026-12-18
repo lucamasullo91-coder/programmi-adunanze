@@ -142,23 +142,27 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   di giorni/orari (es. dal 4 gen 2027 martedì 16:30, giovedì 9:30, domenica 17:00) non tocca i mesi prima. Il luogo può restare vuoto
   (a rotazione): sul foglio non si scrive nulla e si sceglie settimana per settimana con «Modifica» (variazione `cambiata`).
   Il foglio mostra in testata solo le comitive valide in quel mese. Con una comitiva fissa la domenica, la domenica è una colonna come le altre.
-- **Etichette** (Calendario → Etichette, `cal.etichette`: testo, colore di sfondo e del testo; la comitiva le richiama per id): riquadrino sotto
-  il luogo in testata del foglio, nel programma, nel sondaggio e in bacheca. Es. «Possibilità di collegamento tramite Zoom», blu #0B5CFF,
-  testo bianco: la comitiva resta in Sala, Zoom è in più.
-- **Comitive dei gruppi** (dati `domeniche:<mese>`, il nome resta per i dati già salvati): in qualsiasi giorno della settimana, le compila
-  **solo Luca** (ambito Comitive); i sorveglianti dei gruppi non hanno più «Domeniche del gruppo». Sul foglio: se sono tutte di domenica la
-  sezione si chiama «Domenica» come prima, altrimenti «Comitive dei gruppi di servizio» e ogni riquadro dice giorno e ora.
-  «Ripeti per il mese» copia la settimana (stessi giorni) sulle settimane ancora senza comitive dei gruppi.
-- Domeniche dei gruppi: lo «schema del mese» mostra chi sta con chi (lettere A, B… con colori); i gruppi possono stare insieme o da soli.
+- **Note delle comitive** (Calendario → Note, `cal.etichette`: testo + icona `video` | `info` | `no`; la comitiva le richiama per id): riga neutra
+  (stesso carattere e colore del luogo) sotto l'ora nella settimana tipo del foglio, nel programma, nel sondaggio e in bacheca. Es. «Possibilità di
+  collegamento tramite Zoom» con la videocamera. Luogo vuoto → il foglio scrive da solo «Luogo comunicato di volta in volta» con la «i», alla stessa altezza.
+- **Comitive dei gruppi** (scheda «Comitive dei gruppi», le compila **solo Luca**): `comitive:gruppi` = impostazioni di ogni gruppo, per tutti i mesi
+  (giorno, ora, luogo, «di solito insieme a»); `gruppi:<mese>` = solo i cambi a mano: `unioni` (chi sta con chi in quella settimana) e
+  `ritocchi` (`lunedì|Gruppo+Gruppo` → data, ora, luogo, cond, esterno, off). Le settimane non toccate seguono le impostazioni; un gruppo senza giorno
+  non compare. `domenicheMese_()` calcola le righe (`righeGruppi_`, stessa logica di `righeGruppi()` in comitive.js); i mesi compilati con il sistema
+  di prima (`domeniche:<mese>`) restano com'erano finché non si sceglie «Rifai il mese dalle impostazioni». Settimana speciale senza comitive → niente gruppi.
+- **Foglio comitive 2027** (`carta27`, una sola impaginazione): testata con la «settimana tipo» (striscia oro col giorno come le sezioni della Guida,
+  ora grande, luogo in maiuscolo, note con icona); ogni settimana le comitive di congregazione (oro) e sotto, dopo la riga «Comitive dei gruppi di servizio»,
+  quelle dei gruppi (viola), riquadri tutti uguali sulle stesse colonne della settimana tipo, nome e cognome sulla stessa riga.
+  Generale: gruppi per data con il conduttore. Tabella informazioni: gruppi sempre nello stesso ordine (alfabetico) e i gruppi in grande al posto del
+  conduttore. Personale: «Quando sono in programma» accanto al titolo (quadratino col giorno, ora grande, CONGREGAZIONE o i gruppi, luogo) e le sue comitive
+  in giallo. Tutto in un A4: con 5 settimane la classe `w5` compatta le misure.
 - **Piè di pagina del foglio comitive**: sorvegliante del servizio e assistenti si leggono da Ruoli e gruppi (`sorveglianteServizio_`,
   nomi «P. Guerrazzi»); quelli scritti nelle impostazioni del foglio valgono solo se in Ruoli e gruppi manca. Nella sigla a destra
   (es. «nptfsmpropgm2701-I», I = italiano) le 4 cifre prima del trattino finale seguono da sole anno e mese del foglio (oppure `{aamm}`).
 - **Luoghi**: un solo elenco (Impostazione `comitive:luoghi`): i luoghi delle comitive di congregazione dal Calendario (fissi) più quelli
   aggiunti con «+ Nuovo luogo…» o dal pannello «Luoghi delle comitive»; niente doppioni per maiuscole o spazi. Ogni gruppo può avere un
-  luogo predefinito che precompila le sue domeniche (es. Muto → Casa Ricciardi).
-- **Tabella informazioni**: nelle comitive dei gruppi della domenica niente date (si tengono tutte le domeniche): solo gruppi, orario, luogo.
-  Le date compaiono («Solo …») solo se quella formazione non vale per tutto il mese. In fondo una riga solo per le domeniche senza
-  comitiva (di tutti o di alcuni gruppi), con il motivo della settimana se c'è (assemblea, congresso). Nessuna sezione di analisi nel portale.
+  luogo che si sceglie nelle impostazioni dei gruppi (es. Muto → Casa Ricciardi).
+- Nessuna sezione di analisi nel portale.
 
 ### Appuntamenti discorsi pubblici
 - Dati nella scheda «Discorsi» del Foglio (una riga per appuntamento, storico compreso); elenco schemi (`discorsi:schemi`: numero, tema,
