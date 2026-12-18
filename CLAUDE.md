@@ -138,6 +138,17 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 - Una comitiva annullata o spostata resta in grigio con il motivo.
 - Giorno, ora e luogo di una comitiva si cambiano dal programma (solo quella settimana o da lì in poi): il cambio va nelle
   variazioni del Calendario (`tipo: 'cambiata'`), la chiave della comitiva resta quella originale (conduttore e offerte restano).
+- **Comitive fisse** (Calendario → Comitive di congregazione): ognuna ha «dal» e «fino al» facoltativi (`comitivaValida_`), così un cambio
+  di giorni/orari (es. dal 4 gen 2027 martedì 16:30, giovedì 9:30, domenica 17:00) non tocca i mesi prima. Il luogo può restare vuoto
+  (a rotazione): sul foglio non si scrive nulla e si sceglie settimana per settimana con «Modifica» (variazione `cambiata`).
+  Il foglio mostra in testata solo le comitive valide in quel mese. Con una comitiva fissa la domenica, la domenica è una colonna come le altre.
+- **Etichette** (Calendario → Etichette, `cal.etichette`: testo, colore di sfondo e del testo; la comitiva le richiama per id): riquadrino sotto
+  il luogo in testata del foglio, nel programma, nel sondaggio e in bacheca. Es. «Possibilità di collegamento tramite Zoom», blu #0B5CFF,
+  testo bianco: la comitiva resta in Sala, Zoom è in più.
+- **Comitive dei gruppi** (dati `domeniche:<mese>`, il nome resta per i dati già salvati): in qualsiasi giorno della settimana, le compila
+  **solo Luca** (ambito Comitive); i sorveglianti dei gruppi non hanno più «Domeniche del gruppo». Sul foglio: se sono tutte di domenica la
+  sezione si chiama «Domenica» come prima, altrimenti «Comitive dei gruppi di servizio» e ogni riquadro dice giorno e ora.
+  «Ripeti per il mese» copia la settimana (stessi giorni) sulle settimane ancora senza comitive dei gruppi.
 - Domeniche dei gruppi: lo «schema del mese» mostra chi sta con chi (lettere A, B… con colori); i gruppi possono stare insieme o da soli.
 - **Luoghi**: un solo elenco (Impostazione `comitive:luoghi`): i luoghi delle comitive di congregazione dal Calendario (fissi) più quelli
   aggiunti con «+ Nuovo luogo…» o dal pannello «Luoghi delle comitive»; niente doppioni per maiuscole o spazi. Ogni gruppo può avere un
