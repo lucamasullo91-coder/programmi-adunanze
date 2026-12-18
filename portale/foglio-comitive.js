@@ -105,8 +105,8 @@
   /* ── piè di pagina (lib/piede-comitive.ts) ── */
   const visibile = (p, k) => !(p.nascosti || []).includes(k);
   /** La sigla del foglio segue il mese: {aamm} diventa anno e mese (gennaio 2027 → 2701); in una sigla scritta a mano le 4 cifre
-   *  prima del trattino finale (es. «…2612-I») si aggiornano da sole. */
-  const siglaMese = (t, aamm) => t.replace(/\{aamm\}/g, aamm).replace(/\d{2}\/?\d{2}(?=-[A-Za-z]{1,3}$)/, aamm);
+   *  prima del trattino finale (es. «…2612-I», «…26.12-I») si aggiornano da sole, con lo stesso separatore. */
+  const siglaMese = (t, aamm) => t.replace(/\{aamm\}/g, aamm).replace(/(\d{2})([./]?)(\d{2})(?=-[A-Za-z]{1,3}$)/, (m, a, sep) => aamm.slice(0, 2) + sep + aamm.slice(2));
   const testoPiede = (p, k, d) => { let t = p[k]; if (!t) return null; if (k === 'codice') t = siglaMese(t, d.aamm); return t.replace(/\{mese\}/g, d.mese).replace(/\{sorvegliante\}/g, d.sorvegliante || '').replace(/\{assistenti\}/g, d.assistenti || '').replace(/\s{2,}/g, ' ').trim(); };
 
   /** Dai dati del portale alla forma del foglio di CM. */
