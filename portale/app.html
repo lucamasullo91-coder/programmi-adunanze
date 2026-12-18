@@ -198,6 +198,9 @@ th.ro,thead tr.t th.ro,thead tr.r th.ro{opacity:.45}
 .res .i b{color:var(--c);font-size:12px;letter-spacing:.06em}
 .res .i span{color:var(--ink)}
 .cal{display:grid;gap:6px;margin-bottom:14px}
+.etq{display:inline-block;font-style:normal;font-weight:600;font-size:11px;line-height:1.25;padding:2px 7px;border-radius:4px;white-space:normal}
+.sd-box .etq{font-size:9.5px;margin-top:4px;align-self:flex-start;letter-spacing:.02em}
+.etq-sc{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
 .cal .r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--rule);border-radius:6px;padding:8px;background:#fff;font-size:13px}
 .cal input,.cal select{border:1px solid var(--rule);border-radius:5px;padding:6px;font-size:13.5px}
 h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--slate)}
@@ -340,7 +343,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
   function home() {
     var io = S.dati.io, h = testata('Portale', 'Ciao ' + esc(io.nome.split(' ').slice(1).join(' ') || io.nome));
     var tb = '<button class="tile" data-mod="bacheca" style="--c:#2E6E7C"><b>Bacheca</b><span>I miei impegni e i programmi del mese</span></button>';
-    var tg = io.gruppo && !io.tutto ? '<button class="tile" data-mod="domeniche" style="--c:#521F46"><b>Domeniche del gruppo</b><span>Comitive della domenica del gruppo ' + esc(io.gruppo) + '</span></button>' : '';
+    var tg = false && io.gruppo && !io.tutto ? '<button class="tile" data-mod="domeniche" style="--c:#521F46"><b>Domeniche del gruppo</b><span>Comitive della domenica del gruppo ' + esc(io.gruppo) + '</span></button>' : '';
     var td = io.discorsi ? '<button class="tile" data-mod="discorsi" style="--c:#521F46"><b>Discorsi pubblici</b><span>' + (io.discorsi === 'scrive' ? 'Appuntamenti degli oratori: in visita e in uscita' : 'Calendario degli oratori in visita') + '</span></button>' : '';
     var tw = io.wa ? '<button class="tile" data-mod="whatsapp" style="--c:#25804B"><b>Pronto per WhatsApp</b><span>Le immagini della settimana per i gruppi</span></button>' : '';
     if (!io.ambiti.length) return h + '<div class="tiles">' + tileSondaggi() + tb + tw + tg + td + (io.pulizie ? '<button class="tile" data-mod="pulizie" style="--c:#A86F00"><b>Programma pulizie</b><span>Anno teocratico</span></button>' : '') + '</div><p class="nota" style="margin-top:12px">Salva questo link: è il tuo accesso personale.</p>';
@@ -400,7 +403,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
         r += '<div class="sd-sep">Disponibilità comitive</div>' + w.comitive.map(function (c) {
           if (c.annullata) return '<div class="sd-row off"><div class="sd-box sd-com"><small>COMITIVA · ' + esc(c.ora) + '</small><b>' + esc(c.etichetta) + '</b><span class="det">' + esc(c.luogo) + '</span></div>' +
             '<span class="sd-motivo">' + esc(c.motivo || 'Non si tiene') + '</span></div>';
-          return '<div class="sd-row"><div class="sd-box sd-com"><small>COMITIVA · ' + esc(c.ora) + (c.nuova ? '<span class="sd-new">NUOVA</span>' : '') + '</small><b>' + esc(c.etichetta) + '</b><span class="det">' + esc(c.luogo) + '</span></div>' +
+          return '<div class="sd-row"><div class="sd-box sd-com"><small>COMITIVA · ' + esc(c.ora) + (c.nuova ? '<span class="sd-new">NUOVA</span>' : '') + '</small><b>' + esc(c.etichetta) + '</b>' + (c.luogo ? '<span class="det">' + esc(c.luogo) + '</span>' : '') + (c.etichette || []).map(function (e) { return '<em class="etq" style="background:' + esc(e.sfondo) + ';color:' + esc(e.testo) + '">' + esc(e.nome) + '</em>'; }).join('') + '</div>' +
             '<button class="sd-btn si' + (sc[c.k] ? ' on' : '') + '" data-sk="' + esc(c.k) + '">POSSO CONDURRE</button></div>';
         }).join('');
       }
@@ -579,7 +582,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     return h + '<div class="res">' + R.settimane.map(function (w) {
       var r = '<div class="w"><h4>' + giorni(w.dal, w.al) + (w.speciale ? ' · ' + esc(w.speciale.nome) : '') + '</h4>';
       w.adunanze.forEach(function (a) { r += '<div class="i" style="--c:' + (a.tipo === 'inf' ? '#A8432B' : '#521F46') + '"><b>' + (a.tipo === 'inf' ? 'INFRASETTIMANALE' : 'FINE SETTIMANA') + ' · ' + esc(a.etichetta) + '</b><span>' + (a.assenti.length ? 'Non ci sono: ' + a.assenti.map(esc).join(', ') : 'Nessuna assenza segnalata') + '</span></div>'; });
-      w.comitive.forEach(function (c) { r += '<div class="i" style="--c:' + (c.annullata ? '#9AA3AD' : '#A86F00') + '"><b>COMITIVA · ' + esc(c.etichetta) + ' · ' + esc(c.ora) + ' · ' + esc(c.luogo) + '</b><span>' + (c.annullata ? 'Non si tiene' + (c.motivo ? ': ' + esc(c.motivo) : '') : c.offerte.length ? 'Possono condurre: ' + c.offerte.map(esc).join(', ') : 'Nessuna offerta') + '</span></div>'; });
+      w.comitive.forEach(function (c) { r += '<div class="i" style="--c:' + (c.annullata ? '#9AA3AD' : '#A86F00') + '"><b>COMITIVA · ' + esc(c.etichetta) + ' · ' + esc(c.ora) + (c.luogo ? ' · ' + esc(c.luogo) : '') + ((c.etichette || []).length ? ' · ' + esc(c.etichette.map(function (e) { return e.nome; }).join(', ')) : '') + '</b><span>' + (c.annullata ? 'Non si tiene' + (c.motivo ? ': ' + esc(c.motivo) : '') : c.offerte.length ? 'Possono condurre: ' + c.offerte.map(esc).join(', ') : 'Nessuna offerta') + '</span></div>'; });
       (w.turni || []).forEach(function (t) { r += '<div class="i" style="--c:' + esc(t.colore) + '"><b>' + esc(t.postazione.toUpperCase()) + ' · ' + esc(t.etichetta) + ' · ' + esc(t.ora) + '</b><span>' + (t.offerte.length ? 'Possono esserci: ' + t.offerte.map(esc).join(', ') : 'Nessuno') + '</span></div>'; });
       return r + '</div>';
     }).join('') + '</div>';
@@ -604,10 +607,20 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
           ' <input data-cf="s' + i + '.luogo" value="' + esc(p.luogo || '') + '" placeholder="Luogo"> <label><input type="checkbox" data-cf="s' + i + '.adunanze"' + (p.adunanze !== false ? ' checked' : '') + '> adunanze</label>' +
           ' <label><input type="checkbox" data-cf="s' + i + '.comitive"' + (p.comitive !== false ? ' checked' : '') + '> comitive</label> <button class="btn small soft" data-crm="speciali.' + i + '">Togli</button></div>';
       }).join('') + '</div><button class="btn small soft" data-cadd="speciali">+ Settimana speciale</button>';
-    h += '<h3 class="t">Comitive di congregazione</h3><div class="cal">' +
+    var ET = C.etichette || [];
+    h += '<h3 class="t">Comitive di congregazione</h3><p class="nota">«Dal» e «fino al» sono facoltativi: servono quando cambiano giorni e orari (per esempio le vecchie comitive fino al 3 gennaio, le nuove dal 4 gennaio). Il luogo si può lasciare vuoto (es. a rotazione): sul foglio non si scrive nulla e lo scegli settimana per settimana dal programma. Le etichette si aggiungono sotto il luogo.</p><div class="cal">' +
       (C.comitive || []).map(function (p, i) {
-        return '<div class="r">' + selG('c' + i + '.g', p.g) + ' ore <input size="5" data-cf="c' + i + '.ora" value="' + esc(p.ora) + '"> · <input data-cf="c' + i + '.luogo" value="' + esc(p.luogo) + '"> <button class="btn small soft" data-crm="comitive.' + i + '">Togli</button></div>';
+        var mie = p.etichette || [];
+        return '<div class="r">' + selG('c' + i + '.g', p.g) + ' ore <input size="5" data-cf="c' + i + '.ora" value="' + esc(p.ora) + '"> · <input data-cf="c' + i + '.luogo" value="' + esc(p.luogo || '') + '" placeholder="Luogo (anche vuoto)">' +
+          ' · dal <input type="date" data-cf="c' + i + '.dal" value="' + esc(p.dal || '') + '"> fino al <input type="date" data-cf="c' + i + '.al" value="' + esc(p.al || '') + '">' +
+          ET.map(function (e) { return ' <label class="etq-sc"><input type="checkbox" data-cet="' + i + '" data-e="' + esc(e.id) + '"' + (mie.indexOf(e.id) >= 0 ? ' checked' : '') + '> <em class="etq" style="background:' + esc(e.sfondo) + ';color:' + esc(e.testo) + '">' + esc(e.nome) + '</em></label>'; }).join('') +
+          ' <button class="btn small soft" data-crm="comitive.' + i + '">Togli</button></div>';
       }).join('') + '</div><button class="btn small soft" data-cadd="comitive">+ Comitiva</button>';
+    h += '<h3 class="t">Etichette delle comitive</h3><p class="nota">Un riquadrino colorato sotto il luogo, sul foglio, in bacheca e nel sondaggio (es. «Possibilità di collegamento tramite Zoom», sfondo blu e scritta bianca). Scegli qui testo e colori, poi spunta l\'etichetta nelle comitive sopra.</p><div class="cal">' +
+      ET.map(function (e, i) {
+        return '<div class="r"><input data-cf="e' + i + '.nome" value="' + esc(e.nome) + '" placeholder="Testo dell\'etichetta" style="min-width:280px"> · sfondo <input type="color" data-cf="e' + i + '.sfondo" value="' + esc(e.sfondo || '#0B5CFF') + '"> testo <input type="color" data-cf="e' + i + '.testo" value="' + esc(e.testo || '#FFFFFF') + '">' +
+          ' <em class="etq" style="background:' + esc(e.sfondo) + ';color:' + esc(e.testo) + '">' + esc(e.nome || 'Anteprima') + '</em> <button class="btn small soft" data-crm="etichette.' + i + '">Togli</button></div>';
+      }).join('') + '</div><button class="btn small soft" data-cadd="etichette">+ Etichetta</button>';
     var TV = { annullata: 'Comitiva annullata', aggiunta: 'Comitiva aggiunta', spostata: 'Adunanza spostata', cambiata: 'Comitiva cambiata' };
     h += '<h3 class="t">Variazioni</h3><p class="nota">Valgono per il sondaggio, il programma delle comitive e la turnazione reparti. Una comitiva annullata resta nel sondaggio e nel programma, grigia e con il motivo. Se cambi qualcosa a sondaggio già inviato, in «Invio dei link» trovi chi avvisare.</p><div class="cal">' +
       (C.variazioni || []).map(function (v, i) {
@@ -628,7 +641,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
       if (v.tipo !== 'spostata' || !v.data) return;
       var g = new Date(v.data + 'T12:00:00Z').getUTCDay();
       (C.comitive || []).forEach(function (c) {
-        if (Number(c.g) !== g || parseInt(c.ora, 10) < 14) return;
+        if (Number(c.g) !== g || parseInt(c.ora, 10) < 14 || (c.dal && v.data < c.dal) || (c.al && v.data > c.al)) return;
         if ((C.variazioni || []).some(function (x) { return x.tipo === 'annullata' && x.data === v.data && (!x.ora || x.ora === c.ora); })) return;
         C.variazioni.push({ tipo: 'annullata', data: v.data, ora: c.ora, motivo: v.adunanza === 'fs' ? 'Adunanza del fine settimana' : 'Adunanza infrasettimanale' });
         aggiunte++;
@@ -639,10 +652,14 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
   function leggiCal() {
     var C = S.cal;
     app.querySelectorAll('[data-cf]').forEach(function (el) {
-      var k = el.dataset.cf, m = /^([pscv])(\d+)\.(.+)$/.exec(k); if (!m) return;
-      var arr = m[1] === 'p' ? C.periodi : m[1] === 's' ? C.speciali : m[1] === 'v' ? C.variazioni : C.comitive, o = arr[Number(m[2])], path = m[3].split('.');
+      var k = el.dataset.cf, m = /^([pscve])(\d+)\.(.+)$/.exec(k); if (!m) return;
+      var arr = m[1] === 'p' ? C.periodi : m[1] === 's' ? C.speciali : m[1] === 'v' ? C.variazioni : m[1] === 'e' ? C.etichette : C.comitive, o = arr[Number(m[2])], path = m[3].split('.');
       var v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' && m[1] !== 'v' ? Number(el.value) : el.value;
       if (path.length === 2) o[path[0]][path[1]] = v; else o[path[0]] = v;
+    });
+    (C.comitive || []).forEach(function (c, i) {
+      var sc = app.querySelectorAll('[data-cet="' + i + '"]'); if (!sc.length) return;
+      c.etichette = []; sc.forEach(function (x) { if (x.checked) c.etichette.push(x.dataset.e); });
     });
   }
 
@@ -955,10 +972,15 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     }
     if (u.dataset.cadd) {
       leggiCal();
-      var nuovo = { periodi: { dal: '', infra: { g: 3, ora: '19:30' }, fs: { g: 0, ora: '' } }, speciali: { lunedi: '', nome: '', luogo: '', adunanze: false, comitive: true }, comitive: { g: 4, ora: '9:30', luogo: '' } }[u.dataset.cadd];
+      var nuovo = { periodi: { dal: '', infra: { g: 3, ora: '19:30' }, fs: { g: 0, ora: '' } }, speciali: { lunedi: '', nome: '', luogo: '', adunanze: false, comitive: true }, comitive: { g: 4, ora: '9:30', luogo: '' },
+        etichette: { id: 'e' + Date.now().toString(36), nome: '', sfondo: '#0B5CFF', testo: '#FFFFFF' } }[u.dataset.cadd];
       (S.cal[u.dataset.cadd] = S.cal[u.dataset.cadd] || []).push(nuovo); return disegna();
     }
-    if (u.dataset.crm) { leggiCal(); var pz = u.dataset.crm.split('.'); S.cal[pz[0]].splice(Number(pz[1]), 1); return disegna(); }
+    if (u.dataset.crm) {
+      leggiCal(); var pz = u.dataset.crm.split('.'), via = S.cal[pz[0]].splice(Number(pz[1]), 1)[0];
+      if (pz[0] === 'etichette' && via) (S.cal.comitive || []).forEach(function (c) { c.etichette = (c.etichette || []).filter(function (x) { return x !== via.id; }); });
+      return disegna();
+    }
     if (u.id === 'calSalva') { leggiCal(); var na = annullaComitiveSovrapposte(); if (na) toast('Annullate ' + na + ' comitive del pomeriggio nei giorni con l\'adunanza spostata'); return srv('salvaCalendario', S.cal).then(function (r) { S.cal = r; disegna(); toast('Calendario salvato'); }).catch(function (err) { toast(err.message, true); }); }
   }, true);
   app.addEventListener('change', function (e) {

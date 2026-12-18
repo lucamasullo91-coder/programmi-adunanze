@@ -488,3 +488,7 @@
 .cm4 .pgm.com.a4.sala .dform .hd .solo{font-size: 9.5px; font-weight: 700; color: var(--plum); letter-spacing: .02em; zoom: var(--z-giorni, 1);}
 .cm4 .pgm.com.a4.sala .dform .dvn{padding: 5px 10px 6px;}
 .cm4 .pgm.com.a4 .dex{margin-top: 8px; padding: 6px 10px; border-left: 3px solid #A8432B; background: #FBF1EE; font-size: 10px; font-weight: 600; color: #A8432B; line-height: 1.45; zoom: var(--z-note, 1);}
+
+/* Etichette delle comitive (Calendario → Etichette): riquadrino con i colori scelti, sotto il luogo nella testata */
+.cm4 .pgm.com .pgm-head .o.n{align-content:start}
+.cm4 .etq{display:inline-block;justify-self:start;font-style:normal;font-weight:600;font-size:calc(7.8px * var(--z-orario, 1));line-height:1.2;letter-spacing:.02em;padding:2.5px 6px 2px;border-radius:3px;margin-top:3px;white-space:normal}
