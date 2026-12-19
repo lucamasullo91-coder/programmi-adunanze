@@ -168,7 +168,7 @@
       .concat(M.slots.filter((s) => s.conduttore === io).map((s) => ({ data: s.data, ora: s.ora, g: gruppiTesto(s.gruppi), luogo: s.luogo })))
       .sort((a, b) => (a.data + ora(a.ora).padStart(5, '0')).localeCompare(b.data + ora(b.ora).padStart(5, '0'))) : [];
     const [cf, cl] = io ? nomeDiviso(io) : ['', ''];
-    let h = '<article class="pgm c27 pgm-print' + (nW >= 5 ? ' w5' : '') + (io ? ' pers' : '') + '" style="padding:' + (!margini || margini === 'standard' ? '20px 40px 14px' : (MARGINI[margini] || MARGINI.standard).pad) + '">';
+    let h = '<article class="pgm c27 pgm-print' + (nW >= 5 ? ' w5' : '') + (io ? ' pers' : '') + (imp.ordine === 'tipo' ? ' tp' : '') + '" style="padding:' + (!margini || margini === 'standard' ? '20px 40px 14px' : (MARGINI[margini] || MARGINI.standard).pad) + '">';
     const tit = '<div class="ti"><div class="cong">' + esc(M.cong) + '</div><div class="gold"></div><div class="kick">Programma per le</div><h1>Adunanze di servizio</h1><div class="mese">' + nomeM.toUpperCase() + ' ' + M.mese.slice(0, 4) + '</div></div>';
     if (io) {
       h += '<header class="hio">' + tit + '<aside class="mio"><div class="mh"><span>Quando sono in programma</span><span>' + mie.length + ' ' + (mie.length === 1 ? 'comitiva' : 'comitive') + '</span></div><div class="mn">' + esc(cf) + ' <b>' + esc(cl) + '</b></div><div class="ml">' +
@@ -176,11 +176,12 @@
           : '<div class="vuoto">Questo mese non sei in programma.</div>') + '</div></aside></header>';
     } else h += '<header>' + tit + '</header>';
     // settimana tipo
-    h += '<section class="ttipo"><div class="tlab">Comitive di congregazione · ogni settimana</div><div class="trow" style="grid-template-columns:repeat(' + nc + ',minmax(0,1fr))">' +
+    h += '<section class="ttipo"><div class="tlab">' + (imp.ordine === 'tipo' ? '<span>Comitive di congregazione</span>' : 'Comitive di congregazione · ogni settimana') + '</div><div class="trow" style="grid-template-columns:repeat(' + nc + ',minmax(0,1fr))">' +
       colonne.map((o) => '<div class="tq"><div class="d">' + GIORNI[o.giorno] + '</div><div class="b"><span class="o">' + esc(ora(o.ora)) + '</span></div>' +
         (o.luogo ? '<div class="lg"><span>' + esc(titolo(o.luogo)) + '</span></div>' : '<div class="lg">' + ICONE.info + '<span>Luogo comunicato di volta in volta</span></div>') +
         (o.etichette || []).map((e) => nota27(e.nome, e.icona)).join('') + '</div>').join('') + '</div></section><div class="body">';
     const grid = '" style="grid-template-columns:repeat(' + nc + ',minmax(0,1fr))">';
+    const perTipo = imp.ordine === 'tipo', congW = [], grW = [];
     M.settimane.forEach((s, w) => {
       const us = M.uscite.filter((u) => u.settimana_id === s.id);
       const { celle, extra } = disponiSettimana(us, colonne);
@@ -191,21 +192,50 @@
         return '<div class="cc' + (me ? ' me' : '') + (u.annullata ? ' off' : '') + '"' + stileRiquadro(layout, u.id) + '>' + dq(u.data) + '<div class="who">' +
           (u.annullata ? (u.nota ? '<span class="mt">' + esc(u.nota) + '</span>' : '') + '<span class="nm da">Non si tiene</span>' : (m ? '<span class="mt">' + esc(m) + '</span>' : '') + nome(u.conduttore_id)) + '</div></div>';
       };
-      h += '<section class="wk"><h2><b>' + (w + 1) + 'ª settimana</b><i>|</i><span>' + settimanaLabel(s.lunedi) + '</span>' + (s.nota ? '<em class="sp">' + esc(s.nota) + '</em>' : '') + '</h2>' +
-        '<div class="cg' + grid + prima.map(card).join('') + altre.map(card).join('') + '</div>';
+      const testa = (cls) => '<h2' + (cls ? ' class="' + cls + '"' : '') + '><b>' + (w + 1) + 'ª settimana</b><i>|</i><span>' + settimanaLabel(s.lunedi) + '</span>' + (s.nota ? '<em class="sp">' + esc(s.nota) + '</em>' : '') + '</h2>';
+      let hc = '<div class="cg' + grid + prima.map(card).join('') + altre.map(card).join('') + '</div>', hg = '';
       let gs = M.slots.filter((x) => x.data >= s.lunedi && x.data <= fine(s.lunedi));
       if (gs.length) {
         gs = sala ? gs.slice().sort((a, b) => gruppiIds.indexOf(a.gruppi[0]) - gruppiIds.indexOf(b.gruppi[0]) || a.data.localeCompare(b.data))
           : gs.slice().sort((a, b) => (a.data + ora(a.ora).padStart(5, '0')).localeCompare(b.data + ora(b.ora).padStart(5, '0')));
-        h += '<div class="gh">Comitive dei gruppi di servizio</div><div class="cg gx' + grid + gs.map((x) => {
+        hg = '<div class="cg gx' + grid + gs.map((x) => {
           const me = !!io && x.conduttore === io, ol = esc(ora(x.ora)) + (x.luogo ? ' · ' + esc(titolo(x.luogo)) : '');
           return '<div class="cc gc' + (me ? ' me' : '') + '"' + stileRiquadro(layout, x.chiave) + '>' + dq(x.data) + '<div class="who">' +
             (sala ? '<span class="mt">' + ol + '</span><span class="gs">' + gruppiTesto(x.gruppi) + '</span>'
               : '<span class="grp">' + gruppiTesto(x.gruppi) + '</span><span class="mt">' + ol + '</span>' + nome(x.conduttore, x.esterno)) + '</div></div>';
         }).join('') + '</div>';
       }
-      h += '</section>';
+      if (perTipo) { congW.push('<section class="wk">' + testa('') + hc + '</section>'); if (hg) grW.push('<section class="wk wg">' + testa('pl') + hg + '</section>'); }
+      else h += '<section class="wk">' + testa('') + hc + (hg ? '<div class="gh">Comitive dei gruppi di servizio</div>' + hg : '') + '</section>';
     });
+    // ordine «per tipo»: sopra tutte le settimane della congregazione, sotto tutte quelle dei gruppi
+    // gruppi «per gruppo»: un riquadro per gruppo (ora e luogo di solito, poi le date); per i nominati accanto a ogni data chi conduce
+    const perGruppo = perTipo && imp.gruppiVista === 'gruppo';
+    const riquadriGruppi = () => {
+      const slots = M.slots.slice().sort((a, b) => (a.data + ora(a.ora).padStart(5, '0')).localeCompare(b.data + ora(b.ora).padStart(5, '0')));
+      const ids = gruppiIds.filter((g) => slots.some((x) => x.gruppi.indexOf(g) >= 0));
+      const piuSpesso = (xs) => { const n = {}; let m = '', k = 0; xs.forEach((v) => { n[v] = (n[v] || 0) + 1; if (n[v] > k) { k = n[v]; m = v; } }); return m; };
+      return '<div class="gsez"><span>Comitive dei gruppi di servizio</span></div><div class="gbx" style="grid-template-columns:repeat(' + Math.min(ids.length, nc > 1 ? nc : 3) + ',minmax(0,1fr))">' + ids.map((g) => {
+        const mie = slots.filter((x) => x.gruppi.indexOf(g) >= 0);
+        const o0 = piuSpesso(mie.map((x) => ora(x.ora))), l0 = piuSpesso(mie.map((x) => x.luogo || ''));
+        const g0 = piuSpesso(mie.map((x) => String(day(x.data).dow)));
+        const diverso = (x) => { const v = []; if (ora(x.ora) !== o0) v.push('ore ' + ora(x.ora)); if ((x.luogo || '') !== l0) v.push(x.luogo ? titolo(x.luogo) : 'luogo da comunicare'); return v.join(' · '); };
+        const con = (x) => { const a = x.gruppi.filter((y) => y !== g); return a.length ? 'con ' + a.map(esc).join(' + ') : ''; };
+        let r = '<div class="gb"><div class="gbh"><span>' + esc(g) + '</span></div><div class="gbt"><b>' + esc(o0) + '</b><span>' + esc(l0 ? titolo(l0) : 'Luogo da comunicare') + '</span></div>';
+        if (sala) {
+          r += '<div class="gbd">' + mie.map((x) => '<div class="dq' + (diverso(x) || con(x) ? ' seg' : '') + '"><small>' + giornoSigla(x.data) + '</small><b>' + day(x.data).d + '</b></div>').join('') + '</div>';
+          const note = mie.filter((x) => diverso(x) || con(x));
+          if (note.length) r += '<div class="gbn">' + note.map((x) => '<div><b>' + giornoSigla(x.data) + ' ' + day(x.data).d + '</b> ' + [esc(diverso(x)), con(x)].filter(Boolean).join(' · ') + '</div>').join('') + '</div>';
+        } else {
+          r += '<div class="gbl">' + mie.map((x) => {
+            const me = !!io && x.conduttore === io, extra = [esc(diverso(x)), con(x)].filter(Boolean).join(' · ');
+            return '<div class="gr' + (me ? ' me' : '') + '">' + dq(x.data) + '<div class="who">' + (extra ? '<span class="mt">' + extra + '</span>' : '') + nome(x.conduttore, x.esterno) + '</div></div>';
+          }).join('') + '</div>';
+        }
+        return r + '</div>';
+      }).join('') + '</div>';
+    };
+    if (perTipo) h += congW.join('') + (!M.slots.length ? '' : perGruppo ? riquadriGruppi() : '<div class="gsez"><span>Comitive dei gruppi di servizio</span></div>' + grW.join(''));
     h += '</div><footer class="pgm-foot cfoot"><span>' +
       (visibile(piede, 'titolo') ? '<b>' + esc(testoPiede(piede, 'titolo', datiPiede) || 'Programma per le adunanze di servizio') + '</b>' : '') +
       (visibile(piede, 'sotto') ? '<span>' + esc(testoPiede(piede, 'sotto', datiPiede) || datiPiede.mese) + '</span>' : '') + '</span><span class="sv">' +
@@ -360,7 +390,7 @@
         const base = parseFloat(getComputedStyle(el).fontSize);
         for (let k = 0.96; k >= 0.72 && el.scrollWidth > el.clientWidth + 0.5; k -= 0.04) el.style.fontSize = base * k + 'px';
       });
-      root.querySelectorAll('.sc .nm, .dform .r .n, .c27 .cc .nm, .c27 .cc .grp, .c27 .cc .gs, .c27 .mio .gq, .c27 .mio .lq').forEach((el) => {
+      root.querySelectorAll('.sc .nm, .dform .r .n, .c27 .cc .nm, .c27 .cc .grp, .c27 .cc .gs, .c27 .gr .nm, .c27 .gr .mt, .c27 .mio .gq, .c27 .mio .lq').forEach((el) => {
         el.style.fontSize = '';
         const dentro = [...el.querySelectorAll('.fn,.ln')], parti = dentro.length ? dentro : [el];
         parti.forEach((t) => { t.style.fontSize = ''; });

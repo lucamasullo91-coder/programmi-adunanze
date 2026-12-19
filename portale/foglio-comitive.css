@@ -590,3 +590,46 @@
 /* difese contro gli stili del portale (es. .row, .th): la settimana tipo è una griglia di riquadri uguali */
 .cm4 .pgm.c27 .ttipo .trow{display:grid;align-items:stretch;border:0;border-radius:0;padding:0;background:none;cursor:default;box-shadow:none}
 .cm4 .pgm.c27 .tq{height:auto;align-self:stretch}
+
+/* ── Ordine «per tipo»: sopra la congregazione (tutte le settimane), sotto i gruppi di servizio ── */
+.cm4 .pgm.c27 .gsez{margin:10px 0 2px;display:flex;align-items:center;gap:10px}
+.cm4 .pgm.c27 .gsez span{background:var(--plum27);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;padding:4px 12px;border-radius:5px}
+.cm4 .pgm.c27 .gsez:after{content:"";flex:1;height:2px;background:var(--plum27);border-radius:2px}
+.cm4 .pgm.c27 .wk h2.pl{color:var(--plum27);border-bottom-color:var(--plum27)}
+.cm4 .pgm.c27 .wk h2.pl i{color:#B9A3B4}
+.cm4 .pgm.c27.w5 .gsez{margin:6px 0 1px}
+.cm4 .pgm.c27.w5 .gsez span{font-size:10px;padding:3px 10px}
+.cm4 .pgm.c27.tp .tlab span{background:var(--gold27);color:#fff;font-size:11.5px;letter-spacing:.16em;padding:4px 12px;border-radius:5px}
+.cm4 .pgm.c27.tp .tlab:after{height:2px;background:var(--gold27);border-radius:2px}
+.cm4 .pgm.c27.tp .cc{height:50px}
+.cm4 .pgm.c27.tp .wk h2{margin:2px 0 1px;padding-bottom:3px}
+.cm4 .pgm.c27.tp.w5 .cc{height:39px}
+.cm4 .pgm.c27.tp.w5 .gsez{margin:5px 0 0}
+.cm4 .pgm.c27.tp.w5 .wk h2{margin:2px 0 0;padding-bottom:2px;font-size:10.5px}
+
+/* ── Gruppi «per gruppo»: un riquadro per gruppo, stesse colonne della settimana tipo ── */
+.cm4 .pgm.c27 .gbx{display:grid;gap:10px;margin-top:6px}
+.cm4 .pgm.c27 .gb{border:1px solid var(--plumrule27);border-radius:5px;overflow:hidden;background:#FBF8FA;display:flex;flex-direction:column}
+.cm4 .pgm.c27 .gbh{background:var(--plum27);color:#fff;font-weight:700;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;padding:4px 12px}
+.cm4 .pgm.c27 .gbt{padding:5px 12px 4px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--plumrule27)}
+.cm4 .pgm.c27 .gbt b{font-size:22px;font-weight:800;line-height:1;color:var(--ink2);font-variant-numeric:tabular-nums}
+.cm4 .pgm.c27 .gbt span{font-size:11px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:.06em}
+.cm4 .pgm.c27 .gbl{padding:2px 10px 4px;background:#fff;flex:1}
+.cm4 .pgm.c27 .gr{display:grid;grid-template-columns:34px minmax(0,1fr);gap:9px;align-items:center;height:40px;border-bottom:1px solid var(--plumrule27)}
+.cm4 .pgm.c27 .gr:last-child{border-bottom:0}
+.cm4 .pgm.c27 .gr .dq,.cm4 .pgm.c27 .gbd .dq{width:34px;height:34px;background:var(--plum27)}
+.cm4 .pgm.c27 .gr .dq small,.cm4 .pgm.c27 .gbd .dq small{font-size:7px}
+.cm4 .pgm.c27 .gr .dq b,.cm4 .pgm.c27 .gbd .dq b{font-size:16px;margin-top:1px}
+.cm4 .pgm.c27 .gr .who .mt{color:var(--plum27);font-size:8.8px;margin-bottom:1px}
+.cm4 .pgm.c27 .gr .who .fn{font-size:11px}
+.cm4 .pgm.c27 .gr .who .ln{font-size:14px}
+.cm4 .pgm.c27 .gr.me{background:#FFF6DA;box-shadow:inset 3px 0 0 var(--gold);margin:0 -10px;padding:0 10px}
+.cm4 .pgm.c27 .gbd{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;background:#fff;align-content:flex-start}
+.cm4 .pgm.c27 .gbd .dq.seg{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--gold27)}
+.cm4 .pgm.c27 .gbn{flex:1;padding:0 12px 8px;background:#fff;font-size:9.5px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:.02em;line-height:1.35}
+.cm4 .pgm.c27 .gbn b{color:var(--plum27);font-weight:800}
+.cm4 .pgm.c27.w5 .gr{height:34px}
+.cm4 .pgm.c27.w5 .gr .dq{width:30px;height:30px}
+.cm4 .pgm.c27.w5 .gr{grid-template-columns:30px minmax(0,1fr)}
+.cm4 .pgm.c27 .gb > .gbd:last-child{flex:1}
+.cm4 .pgm.c27 .gr .who .mt{text-overflow:clip}
