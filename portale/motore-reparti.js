@@ -50,7 +50,7 @@
             ALTRO: Ks | Oo | Qs,
             AV: Oo,
             AV_PRIMA: Ks | Oo, // mixer e PC: anche prima, per preparare
-            FERMO: Ks | Qs,
+            FERMO: Qs, // letteratura e territori: prima dell'adunanza difficilmente si sta al banco
             PULIZIE: Qs
         },
         sz = a => !a || (Do[a] & Oo) !== 0,
