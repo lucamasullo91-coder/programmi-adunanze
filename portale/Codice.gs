@@ -2112,11 +2112,14 @@ function avvisoPulizie_(p, oggi, invia, foto) {
   const key = 'avv:pul:' + oggi;
   if (p.getProperty(key)) return;
   const e = puliziaSettimana_(oggi, true) || puliziaSettimana_(oggi, false);
-  if (e && (e.g || e.c || e.r || e.gg || e.gd)) {
+  if (e && (e.g || e.gg || e.gd || ['c', 'r'].some((x) => pulA_(e, x, 'I') || pulA_(e, x, 'F')))) {
     let t = '🧹 Pulizie della settimana ' + giornoIt_(oggi).replace(/^lunedì /, '') + ' – ' + giornoIt_(piu_(oggi, 6)).replace(/^domenica /, '') +
-      '\nGruppo: ' + String(e.g || '—').toUpperCase() + '\nCoordinatore: ' + nomePul_(e.c) + '\nReferente: ' + nomePul_(e.r);
-    [['I', 'infrasettimanale'], ['F', 'fine settimana']].forEach(([x, nome]) => {
-      if (e['c' + x] || e['r' + x]) t += '\nSolo ' + nome + ': ' + [e['c' + x] ? 'coord. ' + nomePul_(e['c' + x]) : '', e['r' + x] ? 'ref. ' + nomePul_(e['r' + x]) : ''].filter(Boolean).join(', ');
+      '\n' + (e.g2 ? 'Gruppi: ' : 'Gruppo: ') + (gruppiPulTesto_(e) || '—').toUpperCase();
+    const date = datePul_(oggi);
+    [['c', 'Coordinatore'], ['r', 'Referente']].forEach(([x, nome]) => {
+      const i = pulA_(e, x, 'I'), f = pulA_(e, x, 'F');
+      if (i === f) t += '\n' + nome + ': ' + nomePul_(i);
+      else [['I', i, 'infrasettimanale'], ['F', f, 'fine settimana']].forEach(([y, chi, et]) => { t += '\n' + nome + ' ' + (date[y] ? giornoIt_(date[y]).split(' ')[0] : et) + ': ' + nomePul_(chi); });
     });
     if (e.gg || e.gd) t += '\n\n🧽 Pulizia generale' + (e.gd ? ' · ' + giornoIt_(e.gd) : '') + '\nGruppo: ' + String(e.gg || '—').toUpperCase() + '\nCoordinatore: ' + nomePul_(e.gc) + '\nReferente: ' + nomePul_(e.gr);
     invia(t);
@@ -2126,7 +2129,7 @@ function avvisoPulizie_(p, oggi, invia, foto) {
     const io = persone_().find((x) => x.id === p.getProperty('IO_ID'));
     const mio = io && io.gruppo ? io.gruppo : '';
     const uguale = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
-    if (mio && (uguale(e.g, mio) || uguale(e.gg, mio) || (!e.gg && (e.gd || e.gc || e.gr) && uguale(e.g, mio)))) {
+    if (mio && (gruppiPul_(e).some((g) => uguale(g, mio)) || uguale(e.gg, mio))) {
       const g = Object.keys(png).map((x) => /^pul([AC])\|(.+)$/.exec(x)).filter((m) => m && uguale(m[2], mio));
       const a = g.find((m) => m[1] === 'A'), c = g.find((m) => m[1] === 'C');
       if (a) foto(png[a[0]], 'Per il gruppo ' + mio + ' · immagine completa');
@@ -2352,7 +2355,7 @@ function pubblica(k, tipo, mese) {
     dati = leggiImpostazione_('pulizie:' + mese.slice(0, 4), null);
     if (!dati) throw new Error('Il programma pulizie di quest\'anno è ancora vuoto.');
   } else if (tipo === 'reparti' || tipo === 'comitive') {
-    dati = leggiImpostazione_(tipo + ':' + mese, null);
+    dati = tipo === 'reparti' ? repartiDaPubblicare_(mese) : leggiImpostazione_(tipo + ':' + mese, null);
     if (!dati) throw new Error('Non c\'è ancora niente da pubblicare per ' + nomeMese_(mese) + '.');
     if (tipo === 'comitive') dati.dom = domenicheMese_(mese);
   } else if (tipo === 'espositori') {
@@ -2378,7 +2381,7 @@ function statoPubblicazione(k, tipo, mese) {
   try {
     if (tipo === 'pulizie') cambiato = JSON.stringify(leggiImpostazione_('pulizie:' + mese.slice(0, 4), null)) !== JSON.stringify(p.dati);
     else if (tipo === 'comitive') { const cur = leggiImpostazione_('comitive:' + mese, null) || {}; cur.dom = domenicheMese_(mese); cambiato = JSON.stringify(cur) !== JSON.stringify(p.dati); }
-    else if (tipo === 'reparti') cambiato = JSON.stringify(leggiImpostazione_(tipo + ':' + mese, null)) !== JSON.stringify(p.dati);
+    else if (tipo === 'reparti') cambiato = JSON.stringify(p.dati.conPulizie ? repartiDaPubblicare_(mese) : leggiImpostazione_(tipo + ':' + mese, null)) !== JSON.stringify(p.dati);
     else if (tipo !== 'espositori') cambiato = JSON.stringify(snapshotProgrammi_(mese, PUB_TIPI_[tipo])) !== JSON.stringify(p.dati);
   } catch (e) { /* Foglio non raggiungibile */ }
   return { pubblicato: true, quando: p.quando, chi: p.chi, cambiato: cambiato };
@@ -2447,6 +2450,26 @@ function righeGuida_(mese) {
   return out;
 }
 
+/** Gli impegni di una persona alle pulizie in una settimana: una voce per tutta la settimana, oppure una con la data della sola adunanza. */
+function impegniPul_(e, w, id, sett) {
+  const out = [];
+  [['c', 'Coordinatore'], ['r', 'Referente']].forEach(([x, nome]) => {
+    const i = pulA_(e, x, 'I') === id, f = pulA_(e, x, 'F') === id;
+    if (i && f) out.push({ data: w.lunedi, tipo: 'pul', testo: nome + ' pulizie' + sett });
+    else if (i || f) { const a = w.adunanze.find((y) => y.tipo === (i ? 'inf' : 'fs')); out.push({ data: a ? a.data : w.lunedi, tipo: 'pul', testo: nome + ' pulizie (solo ' + (i ? 'infrasettimanale' : 'fine settimana') + ')' + sett }); }
+  });
+  return out;
+}
+/** La turnazione di un mese da pubblicare: con le pulizie com'erano in quel momento (anche i coordinatori diversi per adunanza). */
+function repartiDaPubblicare_(mese) {
+  const d = leggiImpostazione_('reparti:' + mese, null);
+  if (!d) return null;
+  applicaPulizie_(d, lunediDel_(mese), false);
+  delete d.pulizieAMano;
+  d.turni = compatta_(d.turni); d.conPulizie = 1;
+  return d;
+}
+
 /** Il foglio dei reparti pubblicato, con quello che serve per disegnarlo. */
 function repartiPubblicati_(mese) {
   const p = leggiImpostazione_('pub:reparti:' + mese, null);
@@ -2456,7 +2479,7 @@ function repartiPubblicati_(mese) {
   const st = p.dati;
   st.turni = scompatta_(st.turni);
   ['gruppi', 'generali', 'nessuna'].forEach((x) => { st[x] = st[x] || {}; });
-  applicaPulizie_(st, sett.map((w) => w.lunedi), true);
+  st.pulizieProgramma = applicaPulizie_(st, sett.map((w) => w.lunedi), true);
   const ev = eventiSettimane_(sett, true);
   Object.keys(ev.sostituite).forEach((a) => { if (!(st.nessunaTolte && st.nessunaTolte[a])) st.nessuna[a] = true; });
   sett.forEach((w) => { if (w.speciale && w.speciale.adunanze === false) { st.nessuna[w.lunedi + '-INFRA'] = true; st.nessuna[w.lunedi + '-FINE'] = true; } });
@@ -2572,7 +2595,11 @@ function bachecaPer_(io, mese) {
         col: R ? R[1] : '#4D5A68', ruolo: POSTO[t.incarico_id] || '', titolo: R ? R[0] : nomeInc[t.incarico_id], ora: a ? a.ora || '' : '', posto: t.incarico_id, sett: !a });
     });
     if (!rp.stato.pulizieProgramma) {
-      rp.stato.turni.filter((t) => t.persona_id === io.id && /^PUL_/.test(t.incarico_id)).forEach((t) => out.impegni.push({ data: t.settimana_id, tipo: 'pul', testo: nomeInc[t.incarico_id] + ' · settimana del ' + t.settimana_id.slice(8) + '/' + t.settimana_id.slice(5, 7) }));
+      settimane_(cal, mese).forEach((w) => {
+        const e = {}, cb = rp.stato.pulizieCambi || {}, I = cb[w.lunedi + '-INFRA'] || {}, F = cb[w.lunedi + '-FINE'] || {};
+        [['c', 'PUL_COORD'], ['r', 'PUL_REF']].forEach(([x, inc]) => { const t = rp.stato.turni.find((y) => y.settimana_id === w.lunedi && y.incarico_id === inc); if (t) e[x] = t.persona_id; if (I[x]) e[x + 'I'] = I[x]; if (F[x]) e[x + 'F'] = F[x]; });
+        impegniPul_(e, w, io.id, ' · settimana del ' + w.lunedi.slice(8) + '/' + w.lunedi.slice(5, 7)).forEach((x) => out.impegni.push(x));
+      });
       Object.keys(rp.stato.generali).forEach((s) => { const g = rp.stato.generali[s]; if (g.attiva && (g.coord === io.id || g.ref === io.id)) out.impegni.push({ data: g.data, tipo: 'pul', testo: 'Pulizia generale · ' + (g.coord === io.id ? 'coordinatore' : 'referente') }); });
     }
     out.repTutti = V('bc:rep');
@@ -2583,12 +2610,7 @@ function bachecaPer_(io, mese) {
     const e = puliziaSettimana_(w.lunedi, true);
     if (!e) return;
     const sett = ' · settimana del ' + w.lunedi.slice(8) + '/' + w.lunedi.slice(5, 7);
-    [['I', 'infrasettimanale'], ['F', 'fine settimana']].forEach(([t, nome]) => {
-      if (e['c' + t] === io.id) out.impegni.push({ data: w.lunedi, tipo: 'pul', testo: 'Coordinatore pulizie (solo ' + nome + ')' + sett });
-      if (e['r' + t] === io.id) out.impegni.push({ data: w.lunedi, tipo: 'pul', testo: 'Referente pulizie (solo ' + nome + ')' + sett });
-    });
-    if (e.c === io.id) out.impegni.push({ data: w.lunedi, tipo: 'pul', testo: 'Coordinatore pulizie' + sett });
-    if (e.r === io.id) out.impegni.push({ data: w.lunedi, tipo: 'pul', testo: 'Referente pulizie' + sett });
+    impegniPul_(e, w, io.id, sett).forEach((x) => out.impegni.push(x));
     if (e.gc === io.id || e.gr === io.id) out.impegni.push({ data: e.gd || w.lunedi, tipo: 'pul', testo: 'Pulizia generale · ' + (e.gc === io.id ? 'coordinatore' : 'referente') });
   });
   const pp = V('bc:pul') ? puliziePubblicate_(mese) : null;
@@ -2629,7 +2651,7 @@ function bachecaPer_(io, mese) {
       const m = /^(Coordinatore|Referente) pulizie(?: \(solo ([^)]+)\))?(?: · (settimana del .+))?$/.exec(x.testo), g = /^Pulizia generale · (\w+)/.exec(x.testo);
       x.col = '#2E75B5';
       if (g) { x.titolo = 'Pulizia generale'; x.ruolo = g[1].charAt(0).toUpperCase() + g[1].slice(1); }
-      else if (m) { x.titolo = 'Pulizie della Sala' + (m[2] ? ' · solo ' + m[2] : ''); x.ruolo = m[1]; x.sett = true; }
+      else if (m) { x.titolo = 'Pulizie della Sala' + (m[2] ? ' · dopo l\'adunanza' : ''); x.ruolo = m[1]; x.sett = !m[2]; }
       else x.titolo = x.testo;
     } else if (x.tipo === 'com') {
       const m = /^Comitiva( della domenica| del gruppo)? (\d{1,2}:\d{2}) · (.*)$/.exec(x.testo);
@@ -2699,7 +2721,13 @@ function repartiPerProgramma_(pubblicati) {
         })) }));
       });
       if (!Object.keys(sett).length) return;
-      sett.pulizie = { gruppo: (x.gruppi || {})[w.lunedi] || '', righe: [['Coordinatore', chi('PUL_COORD', 1, null)], ['Referente', chi('PUL_REF', 1, null)]] };
+      const cb = x.pulizieCambi || {}, pulRighe = [];
+      [['c', 'Coordinatore', 'PUL_COORD'], ['r', 'Referente', 'PUL_REF']].forEach(([r, et, inc]) => {
+        const di = (suf) => { const v = (cb[w.lunedi + suf] || {})[r]; return v ? sg[v] || '' : chi(inc, 1, null); }, i = di('-INFRA'), f = di('-FINE');
+        if (i === f) pulRighe.push([et, i]);
+        else w.adunanze.forEach((a) => pulRighe.push([et + ' ' + breveIt_(a.data).split(' ')[0].toLowerCase(), a.tipo === 'inf' ? i : f]));
+      });
+      sett.pulizie = { gruppo: (x.gruppi || {})[w.lunedi] || '', righe: pulRighe };
       out[w.lunedi] = sett;
     });
   });
@@ -2967,13 +2995,15 @@ function pulizieGruppiWA_(lunedi, ads, grp, nome) {
   if (!e || !grp || !grp.length) return [];
   const tutti = grp.indexOf('*') >= 0, uguale = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
   const ad = ads.map((a) => ({ tipo: a.tipo, data: a.data, ora: a.ora || '' })).sort((a, b) => (a.data < b.data ? -1 : 1));
-  const genDi = e.gg || (e.gd || e.gc || e.gr ? e.g : ''); // pulizia generale senza gruppo = la fa il gruppo della settimana
+  const gen = e.gg || e.gd || e.gc || e.gr, turno = gruppiPul_(e), genDi = e.gg ? [e.gg] : gen ? turno : []; // pulizia generale senza gruppo = la fanno i gruppi della settimana
+  const di = (x, t) => nome(pulA_(e, x, t === 'INFRA' ? 'I' : 'F')), sett = (x) => (pulA_(e, x, 'I') === pulA_(e, x, 'F') ? nome(pulA_(e, x, 'I')) : null);
   const out = [];
-  [e.g, genDi].filter((g, i, a) => g && a.findIndex((x) => uguale(x, g)) === i).forEach((g) => {
+  turno.concat(genDi).filter((g, i, a) => g && a.findIndex((x) => uguale(x, g)) === i).forEach((g) => {
     if (!tutti && !grp.some((x) => uguale(x, g))) return;
-    const dopo = uguale(e.g, g);
-    out.push({ gruppo: g, adunanze: dopo ? ad : [], coord: dopo ? nome(e.c) : null, ref: dopo ? nome(e.r) : null,
-      generale: uguale(genDi, g) ? { data: e.gd || '', ora: e.go || '', coord: nome(e.gc), ref: nome(e.gr) } : null });
+    const dopo = turno.some((x) => uguale(x, g));
+    out.push({ gruppo: g, con: dopo ? turno.filter((x) => !uguale(x, g)).join(', ') : '', adunanze: dopo ? ad.map((a) => Object.assign({ coord: di('c', a.tipo), ref: di('r', a.tipo) }, a)) : [],
+      coord: dopo ? sett('c') : null, ref: dopo ? sett('r') : null,
+      generale: genDi.some((x) => uguale(x, g)) ? { data: e.gd || '', ora: e.go || '', coord: nome(e.gc), ref: nome(e.gr) } : null });
   });
   return out;
 }
@@ -3007,8 +3037,10 @@ function repartiWA_(vede) {
       });
       // pulizie: dal programma pulizie pubblicato
       const e = vede.rep.pul ? puliziaSettimana_(w.lunedi, true) : null;
-      if (e && (e.g || e.c || e.r || e.gg || e.gd)) {
-        s.pul = { gruppo: e.g || '', coord: nome(e.c), ref: nome(e.r),
+      const ep = (x, t) => nome(pulA_(e, x, t)), stessa = (x) => pulA_(e, x, 'I') === pulA_(e, x, 'F');
+      if (e && (e.g || e.gg || e.gd || ['c', 'r'].some((x) => pulA_(e, x, 'I') || pulA_(e, x, 'F')))) {
+        s.pul = { gruppo: gruppiPulTesto_(e), coord: stessa('c') ? ep('c', 'I') : null, ref: stessa('r') ? ep('r', 'I') : null,
+          diversi: stessa('c') && stessa('r') ? null : w.adunanze.map((a) => ({ data: a.data, coord: ep('c', a.tipo === 'inf' ? 'I' : 'F'), ref: ep('r', a.tipo === 'inf' ? 'I' : 'F') })),
           generale: e.gg || e.gd || e.gc || e.gr ? { gruppo: e.gg || '', data: e.gd || '', coord: nome(e.gc), ref: nome(e.gr) } : null };
         if (!s.adunanze.length) s.quando = ads.filter((a) => a.settimana_id === w.lunedi && !a.nessuna).map((a) => a.data + ' ' + (a.ora || '19:30')).sort()[0] || '';
       }
@@ -3051,7 +3083,8 @@ function wa_confermaReparti(k, lunedi, rec) {
 
 
 /* ═════════════════════════ Programma pulizie (anno teocratico) ═════════════════════════
- * Una riga per settimana (lunedì): gruppo che pulisce dopo le adunanze, coordinatore, referente, pulizia generale
+ * Una riga per settimana (lunedì): uno o due gruppi che puliscono dopo le adunanze (g, g2), coordinatore e referente (c, r per tutta
+ * la settimana; cI/cF, rI/rF se cambiano fra infrasettimanale e fine settimana), pulizia generale
  * (gruppo, data, coordinatore, referente) e note. Chiave pulizie:AAAA = da settembre AAAA ad agosto AAAA+1.
  * Le persone sono id dell'anagrafica oppure «txt:Nome» (per lo storico, chi non c'è più). I gruppi sono testo:
  * così restano i nomi che i gruppi avevano allora. È l'unica fonte delle pulizie: la turnazione reparti, i fogli,
@@ -3072,6 +3105,26 @@ function programmaPulizie_(anno, pubblicato) {
   return MEMO_.pulizie[k] = x || null;
 }
 function puliziaSettimana_(lunedi, pubblicato) { const x = programmaPulizie_(annoTeocratico_(lunedi), pubblicato); return x && x.righe && x.righe[lunedi] || null; }
+/** I gruppi di turno in una settimana: uno (g) o due insieme (g, g2). Il testo «Agnello + Muto» è quello di fogli e turnazione. */
+function gruppiPul_(e) { return e ? [e.g, e.g2].map((x) => String(x || '').trim()).filter(Boolean) : []; }
+function gruppiPulTesto_(e) { return gruppiPul_(e).join(' + '); }
+/** Coordinatore ('c') o referente ('r') a un'adunanza ('I' infrasettimanale, 'F' fine settimana): quello dell'adunanza, altrimenti quello della settimana. */
+function pulA_(e, ruolo, t) { return e ? e[ruolo + t] || e[ruolo] || '' : ''; }
+/** Una sola forma per ogni riga: stessa persona alle due adunanze = campo della settimana (c, r); persone diverse = solo i campi dell'adunanza. */
+function normalizzaPul_(e) {
+  ['c', 'r'].forEach((x) => {
+    const i = pulA_(e, x, 'I'), f = pulA_(e, x, 'F');
+    delete e[x]; delete e[x + 'I']; delete e[x + 'F'];
+    if (i && i === f) e[x] = i; else { if (i) e[x + 'I'] = i; if (f) e[x + 'F'] = f; }
+  });
+  return e;
+}
+/** Le date delle due adunanze di una settimana, dal Calendario: { I: 'AAAA-MM-GG', F: … } (manca quella che non si tiene). */
+function datePul_(lunedi) {
+  const w = settimane_(leggiImpostazione_('calendario', CALENDARIO_BASE_), lunedi.slice(0, 7)).find((x) => x.lunedi === lunedi), out = {};
+  if (w) w.adunanze.forEach((a) => { out[a.tipo === 'inf' ? 'I' : 'F'] = a.data; });
+  return out;
+}
 const idPersona_ = (v) => (v && String(v).indexOf('txt:') !== 0 ? String(v) : '');
 /** Mette nello stato di una turnazione (reparti) le pulizie del programma, per le settimane che il programma ha. */
 function applicaPulizie_(st, lunedis, pubblicato) {
@@ -3089,8 +3142,8 @@ function applicaPulizie_(st, lunedis, pubblicato) {
       const c = idPersona_(e['c' + t]), r = idPersona_(e['r' + t]);
       if (c || r) st.pulizieCambi[lun + suf] = { c: c, r: r }; else delete st.pulizieCambi[lun + suf];
     });
-    ['c', 'r'].forEach((x) => { if (e[x] && String(e[x]).indexOf('txt:') === 0) (st.pulizieAMano = st.pulizieAMano || []).push({ settimana_id: lun, ruolo: x === 'c' ? 'coordinatore' : 'referente', nome: String(e[x]).slice(4) }); });
-    if (e.g) st.gruppi[lun] = e.g; else delete st.gruppi[lun];
+    ['c', 'r'].forEach((x) => [x, x + 'I', x + 'F'].forEach((y) => { if (e[y] && String(e[y]).indexOf('txt:') === 0) (st.pulizieAMano = st.pulizieAMano || []).push({ settimana_id: lun, ruolo: x === 'c' ? 'coordinatore' : 'referente', nome: String(e[y]).slice(4) }); }));
+    if (gruppiPul_(e).length) st.gruppi[lun] = gruppiPulTesto_(e); else delete st.gruppi[lun];
     if (e.gg || e.gd || e.gc || e.gr) st.generali[lun] = { attiva: true, gruppo: e.gg || '', data: e.gd || '', coord: idPersona_(e.gc), ref: idPersona_(e.gr) };
     else delete st.generali[lun];
   });
@@ -3103,8 +3156,11 @@ function pulizie(k, anno) {
   const oggi = oggi_();
   anno = Number(anno) || annoTeocratico_(oggi);
   const cal = leggiImpostazione_('calendario', CALENDARIO_BASE_);
-  const speciali = {};
-  for (let m = 0; m < 12; m++) settimane_(cal, meseDopo_(anno + '-09', m)).forEach((w) => { if (w.speciale) speciali[w.lunedi] = w.speciale; });
+  const speciali = {}, date = {};
+  for (let m = 0; m < 12; m++) settimane_(cal, meseDopo_(anno + '-09', m)).forEach((w) => {
+    if (w.speciale) speciali[w.lunedi] = w.speciale;
+    const x = date[w.lunedi] = {}; w.adunanze.forEach((a) => { x[a.tipo === 'inf' ? 'I' : 'F'] = a.data; });
+  });
   const abil = abilitazioniReparti_(), di = (inc) => { const ids = {}; abil.forEach((x) => { if (x.incarico_id === inc) ids[x.persona_id] = true; }); return ids; };
   const coord = di('PUL_COORD'), ref = di('PUL_REF');
   let x = programmaPulizie_(anno, false) || { righe: {} };
@@ -3118,7 +3174,7 @@ function pulizie(k, anno) {
       if (x.righe[l] || nuove[l]) return;
       const c = t.find((y) => y.settimana_id === l && y.incarico_id === 'PUL_COORD'), r = t.find((y) => y.settimana_id === l && y.incarico_id === 'PUL_REF'), g = gen[l];
       const e = {};
-      if (gr[l]) e.g = gr[l]; if (c) e.c = c.persona_id; if (r) e.r = r.persona_id;
+      if (gr[l]) { const gg = String(gr[l]).split(' + '); e.g = gg[0]; if (gg[1]) e.g2 = gg[1]; } if (c) e.c = c.persona_id; if (r) e.r = r.persona_id;
       if (g && g.attiva) { if (g.gruppo) e.gg = g.gruppo; if (g.data) e.gd = g.data; if (g.coord) e.gc = g.coord; if (g.ref) e.gr = g.ref; }
       if (Object.keys(e).length) nuove[l] = e;
     });
@@ -3129,8 +3185,8 @@ function pulizie(k, anno) {
   }
   const fratelli = persone_().filter((p) => p.sesso === 'Uomo').map((p) => ({ id: p.id, nome: p.n, cognome: p.cognome, gruppo: p.gruppo, coord: !!coord[p.id], ref: !!ref[p.id] }))
     .sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome, 'it'));
-  return { anno: anno, oggi: oggi, settimane: lunediAnno_(anno).map((l) => ({ lunedi: l, al: piu_(l, 6), speciale: speciali[l] || null })),
-    righe: x.righe || {}, assenti: assentiSettimane_(cal, anno), gruppi: gruppiServizio_(), fratelli: fratelli, cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), luca: !!io.tutto };
+  return { anno: anno, oggi: oggi, settimane: lunediAnno_(anno).map((l) => ({ lunedi: l, al: piu_(l, 6), speciale: speciali[l] || null, ad: date[l] || {} })),
+    turnazione: true, imp: x.imp || null, righe: x.righe || {}, assenti: assentiSettimane_(cal, anno), gruppi: gruppiServizio_(), fratelli: fratelli, cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), luca: !!io.tutto };
 }
 /** Per ogni settimana (lunedì) chi è assente a un'adunanza e in quali date: assenze segnate nella turnazione,
  * periodi «dal… al…» e risposte al sondaggio. Solo dal mese scorso a tre mesi avanti (gli altri non servono e costano). */
@@ -3193,18 +3249,47 @@ function assenteAllAdunanza_(chiave, id) {
     return !!(x && x.data >= oggi_() && x.chi[id]);
   } catch (e) { return false; }
 }
+/** Una riga del programma pulizie con i soli campi ammessi. */
+function pulisciPul_(riga) {
+  const pulita = {};
+  ['g', 'g2', 'gg'].forEach((x) => { if (riga && String(riga[x] || '').trim()) pulita[x] = String(riga[x]).trim().slice(0, 40); });
+  ['c', 'r', 'gc', 'gr', 'cI', 'rI', 'cF', 'rF'].forEach((x) => { const v = String((riga && riga[x]) || '').trim(); if (v) pulita[x] = v.indexOf('txt:') === 0 ? 'txt:' + v.slice(4).trim().slice(0, 60) : v; });
+  if (riga && /^\d{4}-\d{2}-\d{2}$/.test(riga.gd || '')) pulita.gd = riga.gd;
+  if (riga && /^\d{1,2}:\d{2}$/.test(String(riga.go || '').trim())) pulita.go = String(riga.go).trim().padStart(5, '0');
+  if (riga && String(riga.n || '').trim()) pulita.n = String(riga.n).trim().slice(0, 120);
+  if (pulita.g2 && (!pulita.g || pulita.g2.toLowerCase() === pulita.g.toLowerCase())) { if (!pulita.g) pulita.g = pulita.g2; delete pulita.g2; }
+  return normalizzaPul_(pulita);
+}
+/** Più settimane in una volta (turnazione dei gruppi, coordinatori, cambio di nome di un gruppo): per ogni lunedì solo i campi da cambiare
+ * ('' = togli), il resto della riga resta com'è. imp = scelte della turnazione (gruppi, quanti insieme), per ritrovarle la volta dopo. */
+function pu_applica(k, anno, righe, imp) {
+  const io = richiedi_(k);
+  if (!puoPulizie_(io)) throw new Error('Il programma pulizie lo compila il coordinatore del reparto Pulizie.');
+  anno = Number(anno);
+  const lun = lunediAnno_(anno || 0), chiavi = Object.keys(righe || {});
+  if (!anno || chiavi.some((l) => lun.indexOf(l) < 0)) throw new Error('Settimana non valida.');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  let x;
+  try {
+    x = leggiImpostazione_('pulizie:' + anno, null) || { righe: {} };
+    chiavi.forEach((l) => {
+      const e = pulisciPul_(Object.assign({}, x.righe[l] || {}, righe[l]));
+      if (Object.keys(e).length) x.righe[l] = e; else delete x.righe[l];
+    });
+    if (imp && Array.isArray(imp.gruppi)) x.imp = { quanti: Number(imp.quanti) === 1 ? 1 : 2, gruppi: imp.gruppi.map((g) => String(g || '').trim().slice(0, 40)).filter(Boolean).slice(0, 20) };
+    scriviImpostazione_('pulizie:' + anno, x);
+    if (MEMO_.pulizie) delete MEMO_.pulizie[anno];
+  } finally { lock.releaseLock(); }
+  registroUnaVolta_(io, 'pulizie', 'programma pulizie ' + anno + '/' + (anno + 1) + ' modificato');
+  return { righe: x.righe, imp: x.imp || null };
+}
 /** Una settimana del programma pulizie (salvata da sola: chi compila insieme non si sovrascrive). */
 function salvaPulizia(k, anno, lunedi, riga) {
   const io = richiedi_(k);
   if (!puoPulizie_(io)) throw new Error('Il programma pulizie lo compila il coordinatore del reparto Pulizie.');
   anno = Number(anno);
   if (!anno || lunediAnno_(anno).indexOf(String(lunedi)) < 0) throw new Error('Settimana non valida.');
-  const pulita = {};
-  ['g', 'gg'].forEach((x) => { if (riga && String(riga[x] || '').trim()) pulita[x] = String(riga[x]).trim().slice(0, 40); });
-  ['c', 'r', 'gc', 'gr', 'cI', 'rI', 'cF', 'rF'].forEach((x) => { const v = String((riga && riga[x]) || '').trim(); if (v) pulita[x] = v.indexOf('txt:') === 0 ? 'txt:' + v.slice(4).trim().slice(0, 60) : v; });
-  if (riga && /^\d{4}-\d{2}-\d{2}$/.test(riga.gd || '')) pulita.gd = riga.gd;
-  if (riga && /^\d{1,2}:\d{2}$/.test(String(riga.go || '').trim())) pulita.go = String(riga.go).trim().padStart(5, '0');
-  if (riga && String(riga.n || '').trim()) pulita.n = String(riga.n).trim().slice(0, 120);
+  const pulita = pulisciPul_(riga);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const x = leggiImpostazione_('pulizie:' + anno, null) || { righe: {} };
@@ -3215,8 +3300,8 @@ function salvaPulizia(k, anno, lunedi, riga) {
   registroUnaVolta_(io, 'pulizie', 'programma pulizie ' + anno + '/' + (anno + 1) + ' modificato');
   return pulita;
 }
-/** Coordinatore o referente delle pulizie diverso per una sola adunanza (campo cI, rI, cF, rF; valore '' = come la settimana).
- * Si scrive nel Programma pulizie, così la fonte resta una. Il referente deve essere del gruppo di turno. */
+/** Coordinatore o referente delle pulizie diverso per una sola adunanza (campo cI, rI, cF, rF; valore '' = nessuno a quell'adunanza).
+ * Si scrive nel Programma pulizie, così la fonte resta una. Il referente deve essere di un gruppo di turno. */
 function cambioPulizia(k, lunedi, campo, valore) {
   const io = richiedi_(k);
   if (!puoPulizie_(io)) richiediAmbito_(k, 'reparti');
@@ -3231,9 +3316,11 @@ function cambioPulizia(k, lunedi, campo, valore) {
     if (valore) {
       const p = persone_().find((y) => y.id === valore);
       if (!p) throw new Error('Persona non trovata in anagrafica.');
-      if (campo.charAt(0) === 'r' && e.g && String(p.gruppo || '').toLowerCase() !== String(e.g).toLowerCase()) throw new Error('Il referente deve essere del gruppo di turno (' + e.g + ').');
-      e[campo] = valore;
-    } else delete e[campo];
+      if (campo.charAt(0) === 'r' && e.g && !gruppiPul_(e).some((g) => g.toLowerCase() === String(p.gruppo || '').toLowerCase())) throw new Error('Il referente deve essere di un gruppo di turno (' + gruppiPulTesto_(e) + ').');
+    }
+    const ru = campo.charAt(0), I = pulA_(e, ru, 'I'), F = pulA_(e, ru, 'F');
+    delete e[ru]; e[ru + 'I'] = I; e[ru + 'F'] = F; e[campo] = valore;
+    normalizzaPul_(e);
     scriviImpostazione_('pulizie:' + anno, x);
     if (MEMO_.pulizie) { delete MEMO_.pulizie[anno]; delete MEMO_.pulizie[anno + 'p']; }
   } finally { lock.releaseLock(); }
@@ -3248,7 +3335,7 @@ function puliziePubblicate_(mese) {
   if (!x) return null;
   const pub = leggiImpostazione_('pub:pulizie:' + anno + '-09', null);
   const usati = {};
-  Object.keys(x.righe || {}).forEach((l) => { const e = x.righe[l]; ['c', 'r', 'gc', 'gr'].forEach((f) => { if (idPersona_(e[f])) usati[e[f]] = nomi[e[f]]; }); });
+  Object.keys(x.righe || {}).forEach((l) => { const e = x.righe[l]; ['c', 'r', 'cI', 'cF', 'rI', 'rF', 'gc', 'gr'].forEach((f) => { if (idPersona_(e[f])) usati[e[f]] = nomi[e[f]]; }); });
   const speciali = {};
   for (let m = 0; m < 12; m++) settimane_(cal, meseDopo_(anno + '-09', m)).forEach((w) => { if (w.speciale) speciali[w.lunedi] = w.speciale; });
   return { anno: anno, quando: pub ? pub.quando : '', settimane: lunediAnno_(anno).map((l) => ({ lunedi: l, al: piu_(l, 6), speciale: speciali[l] || null })), righe: x.righe || {}, nomi: usati,

@@ -8,11 +8,14 @@ import { COLORE_AV } from "./programma";
 
 export type NomeWA = { v: string; nome?: string; cognome?: string } | null;
 export type AdWA = { tipo: "INFRA" | "FINE"; data: string; ora: string; av?: [string, NomeWA][]; usc?: [string, NomeWA][]; let?: [string, NomeWA][] };
-export type PulWA = { gruppo: string; coord: NomeWA; ref: NomeWA; generale: { gruppo: string; data?: string; coord: NomeWA; ref: NomeWA } | null };
+/** diversi: only when coordinator or referente change between the two meetings of the week. */
+export type PulWA = { gruppo: string; coord: NomeWA; ref: NomeWA; diversi?: { data: string; coord: NomeWA; ref: NomeWA }[] | null; generale: { gruppo: string; data?: string; coord: NomeWA; ref: NomeWA } | null };
 /** The cleaning of one service group in one week (for the group images A and C). */
 export type PulG = {
   gruppo: string;
-  adunanze: { tipo: "INFRA" | "FINE"; data: string; ora: string }[];
+  /** The other group on duty in the same week. */
+  con?: string;
+  adunanze: { tipo: "INFRA" | "FINE"; data: string; ora: string; coord?: NomeWA; ref?: NomeWA }[];
   coord: NomeWA;
   ref: NomeWA;
   generale: { data: string; ora: string; coord: NomeWA; ref: NomeWA } | null;
@@ -65,6 +68,11 @@ export const COLORE_GENERALE = "#235C90";
 /** Key of one image: "pul" for the week's cleaning, "<data>|INFRA|av" for a meeting's department. */
 export type ChiaveImg = string;
 export const chiaveAd = (a: AdWA, k: Rep) => `${a.data}|${a.tipo}|${k}`;
+/** One line for the whole week, or one for each meeting when the person changes. */
+function persone(et: string, chi: NomeWA, diversi?: { data: string; chi: NomeWA }[]) {
+  if (!diversi?.length || diversi.every((d) => (d.chi?.v ?? "") === (diversi[0]!.chi?.v ?? ""))) return [{ etichetta: et, nomi: [nm(chi ?? diversi?.[0]?.chi ?? null)] }];
+  return diversi.map((d) => ({ etichetta: `${et} ${(giornoIt(d.data).split(" ")[0] ?? "").toLowerCase()}`, nomi: [nm(d.chi)] }));
+}
 /** The images of one week (only the departments in the data: the server sends only what this person may see).
  *  First the week's cleaning, then each meeting with Audio/Video, Uscieri, Letteratura e territori. */
 export function modelliReparti(s: SettWA, cong: string, mese?: { infra?: string; fine?: string }): Record<ChiaveImg, Modello> {
@@ -80,9 +88,9 @@ export function modelliReparti(s: SettWA, cong: string, mese?: { infra?: string;
         colore: COLORE_PULIZIE,
         icona: srcIcona("pulizia", COLORE_PULIZIE) || undefined,
         voci: [
-          { etichetta: "Gruppo", testo: p.gruppo },
-          { etichetta: "Coordinatore", nomi: [nm(p.coord)] },
-          { etichetta: "Referente", nomi: [nm(p.ref)] },
+          { etichetta: p.gruppo.includes(" + ") ? "Gruppi" : "Gruppo", testo: p.gruppo },
+          ...persone("Coordinatore", p.coord, p.diversi?.map((d) => ({ data: d.data, chi: d.coord }))),
+          ...persone("Referente", p.ref, p.diversi?.map((d) => ({ data: d.data, chi: d.ref }))),
         ],
       },
     ];
