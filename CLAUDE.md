@@ -131,9 +131,10 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 - **Due gruppi insieme (dal 4 gennaio 2027):** ogni riga ha `g` e `g2`; altrove (turnazione, fogli) il testo è «A + B» (`gruppiPulTesto_`).
 - **Coordinatore e referente per adunanza:** `c`/`r` = stessa persona alle due adunanze; `cI`/`cF`, `rI`/`rF` = persone diverse (infrasettimanale, fine settimana).
   `normalizzaPul_` tiene una sola forma; per leggere usare sempre `pulA_(e, ruolo, 'I'|'F')` sul server e `chiA` nella pagina, mai `e.c` da solo.
-- Il referente deve essere di un gruppo di turno, altrimenti il campo resta vuoto. Per il coordinatore è preferibile, ma non obbligatorio.
+- **Con due gruppi insieme il referente non c'è** (il server lo toglie, fogli e immagini non mostrano la riga). Con un gruppo solo deve essere di quel gruppo, altrimenti resta vuoto. Per il coordinatore è preferibile, ma non obbligatorio: i gruppi senza coordinatore
+  sono coperti a rotazione dai coordinatori del reparto Pulizie.
 - **Crea la turnazione** (`motore-pulizie.js`, salva con `pu_applica`): gruppi tutti con tutti (un abbinamento si ripete solo quando sono finiti gli altri),
-  stesso numero di turni, mai due settimane di fila; nomi e numero dei gruppi si scrivono nel pannello (possono non essere ancora in anagrafica).
+  a giri (nessuno torna finché non hanno pulito tutti), mai due settimane di fila; il primo giro segue l'ordine dell'elenco (di partenza quello del calendario); nomi e numero dei gruppi si scrivono nel pannello (possono non essere ancora in anagrafica).
   Coordinatori: prima l'equità, poi la preferenza per i gruppi di turno, saltando gli assenti. Prima l'anteprima, poi «Applica».
 - Nella proposta dei reparti chi coordina le pulizie a una sola adunanza è impegnato solo a quella (`ctx().impegni`, conta per le sovrapposizioni e non per l'equità).
 - La turnazione pubblicata porta con sé le pulizie di quel momento (`repartiDaPubblicare_`), anche se il Programma pulizie non è pubblicato.

@@ -177,7 +177,7 @@
         const x = pulizieA(w, a, r);
         if (x.id && ['A', 'S'].indexOf(statoCella(x.id, a)) >= 0) (via[x.id] = via[x.id] || []).push(corto(a.data));
       });
-      Object.keys(via).forEach((id) => testi.push({ testo: nomeIntero(id) + ', ' + ruolo + ' delle pulizie, è assente ' + via[id].join(' e ') + ': cambialo nella scheda Pulizie («Cambia coordinatore o referente di un\'adunanza») o nel Programma pulizie', settimana_id: w.id }));
+      Object.keys(via).forEach((id) => testi.push({ testo: nomeIntero(id) + ', ' + ruolo + ' delle pulizie, è assente ' + via[id].join(' e ') + ': cambialo nella scheda Pulizie («Cambia…») o nel Programma pulizie', settimana_id: w.id }));
     }));
     (R.st.pulizieAMano || []).forEach((x) => testi.push({ testo: 'Pulizie: il ' + x.ruolo + ' «' + x.nome + '» è scritto a mano, non è scelto dall\'elenco, quindi non entra nella turnazione', settimana_id: x.settimana_id }));
     const vuoti = [];
@@ -316,7 +316,7 @@
       // Le pulizie si compilano nel Programma pulizie: qui si vedono soltanto
       const nm = (id) => (id ? esc(sigla(id)) : '<span style="color:var(--muted)">—</span>');
       let h = '<div class="rp-bar"><button class="btn" data-mod="pulizie" style="background:#A86F00;border-color:#A86F00">Apri il Programma pulizie</button></div>' +
-        '<p class="rp-aiuto">Gruppo, coordinatore, referente e pulizia generale si scrivono nel <b>Programma pulizie</b> (anno teocratico): qui li vedi, e la proposta dei turni ne tiene conto.</p><div class="rp-pul">';
+        '<p class="rp-aiuto">Gruppi, coordinatori e pulizia generale si scrivono nel <b>Programma pulizie</b> (anno teocratico): qui li vedi, e la proposta dei turni ne tiene conto.</p><div class="rp-pul">';
       R.d.settimane.forEach((w, i) => {
         const gen = R.st.generali[w.id] || {}, due = gruppiDi(R.st.gruppi[w.id]).length > 1;
         h += '<div class="w"><h4>' + (i + 1) + 'ª settimana · ' + intervallo(w.lunedi) + '</h4><div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px">' +
@@ -330,7 +330,7 @@
   /** Coordinatore e referente: una riga se sono gli stessi alle due adunanze, altrimenti una per adunanza. */
   function righePul(w, nm) {
     const ads = adunanzeAttive().filter((a) => a.settimana_id === w.id && !a.nessuna).sort((a, b) => a.data.localeCompare(b.data));
-    return [['c', 'Coordinatore'], ['r', 'Referente']].map(([r, et]) => {
+    return [['c', 'Coordinatore'], ['r', 'Referente']].filter(([r]) => r === 'c' || gruppiDi(R.st.gruppi[w.id]).length < 2).map(([r, et]) => {
       const ids = ads.map((a) => pulizieA(w, a, r).id);
       if (ids.every((x) => x === ids[0])) return '<span>' + et + '</span><b>' + nm(ids[0]) + '</b>';
       return ads.map((a, i) => '<span>' + et + ' ' + corto(a.data).toLowerCase() + '</span><b>' + nm(ids[i]) + '</b>').join('');
@@ -362,9 +362,9 @@
       }
       return '<select data-rp="pulCambio" data-s="' + w.id + '" data-v="' + campo + '"' + (R.d.puoPulizie === false ? ' disabled' : '') + '>' + o + '</select>';
     };
-    return '<details style="margin-top:8px"' + (ads.some((a) => (R.st.pulizieCambi || {})[a.id]) ? ' open' : '') + '><summary style="font-size:12.5px;cursor:pointer;color:#A86F00;font-weight:600">Cambia coordinatore o referente di un\'adunanza</summary>' +
+    return '<details style="margin-top:8px"' + (ads.some((a) => (R.st.pulizieCambi || {})[a.id]) ? ' open' : '') + '><summary style="font-size:12.5px;cursor:pointer;color:#A86F00;font-weight:600">' + (gr.length > 1 ? 'Cambia il coordinatore di un\'adunanza' : 'Cambia coordinatore o referente di un\'adunanza') + '</summary>' +
       ads.map((a) => '<div style="display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:12.5px;margin-top:6px"><b style="grid-column:1/-1;color:' + (a.tipo === 'INFRA' ? '#A8432B' : '#521F46') + '">' + corto(a.data) + '</b>' +
-        '<span>Coordinatore</span>' + sel(a, 'c') + '<span>Referente</span>' + sel(a, 'r') + '</div>').join('') + '</details>';
+        '<span>Coordinatore</span>' + sel(a, 'c') + (gr.length > 1 ? '' : '<span>Referente</span>' + sel(a, 'r')) + '</div>').join('') + '</details>';
   }
   function vistaEventi() {
     let h = '<h3 class="t">Settimane con un evento</h3><p class="rp-aiuto">Assemblee, congressi e Commemorazione arrivano dai <b>Programmi adunanze</b> (con la foto del programma): si modificano solo lì e qui si aggiornano da soli.</p><div class="rp-pul">';
@@ -462,7 +462,7 @@
     };
     const fill = (n) => Array.from({ length: Math.max(0, n) }, () => '<tr class="fill"><td class="k"></td><td class="v"></td></tr>').join('');
     const usc = righe(['USCIERI']), av = righe(['AUDIO_VIDEO']), g = R.st.gruppi[w.id];
-    const pul = [['c', 'Coordinatore'], ['r', 'Referente']].map(([r, et]) => { const x = pulizieA(w, a, r); return '<tr><td class="k">' + et + '</td><td class="v">' + mk(x.id) + '</td></tr>'; }).join('');
+    const pul = [['c', 'Coordinatore'], ['r', 'Referente']].map(([r, et]) => { const x = pulizieA(w, a, r); if (r === 'r' && gruppiDi(g).length > 1) return '<tr class="fill"><td class="k"></td><td class="v"></td></tr>'; return '<tr><td class="k">' + et + '</td><td class="v">' + mk(x.id) + '</td></tr>'; }).join('');
     return '<div class="pgm-card ' + (a.tipo === 'INFRA' ? 'inf' : 'fs') + '"><div class="band"><div><small>' + (a.tipo === 'INFRA' ? 'Adunanza infrasettimanale' : 'Adunanza del fine settimana') + '</small><b>' + lungo(a.data) + '</b></div></div>' +
       '<div class="cols"><div><h3>Uscieri</h3><table><tbody>' + usc.join('') + fill(av.length - usc.length) + '</tbody></table><h3 class="lt">Letteratura e territori</h3><table><tbody>' + righe(['LETTERATURA', 'TERRITORI']).join('') + '</tbody></table></div>' +
       '<div><h3>Audio/Video</h3><table><tbody>' + av.join('') + fill(usc.length - av.length) + '</tbody></table><h3 class="pul"><span>Pulizie</span>' + (g ? '<em class="gtag">' + (gruppiDi(g).length > 1 ? '' : 'Gruppo ') + esc(g) + '</em>' : '') + '</h3><table><tbody>' + pul + '</tbody></table></div></div></div>';
@@ -472,7 +472,7 @@
   function boxGenerale(g) {
     return '<div class="pg3"><div class="tt"><span class="ico">' + SCOPA + '</span><b>Pulizia generale</b></div>' +
       '<div class="due"><div class="dt"><small>Quando</small><strong>' + (g.data ? lungo(g.data) : 'Da definire') + '</strong></div><div><small>Gruppo</small><strong>' + esc(g.gruppo || '—') + '</strong></div></div>' +
-      '<div class="ft"><span>Coordinatore <b>' + esc(sigla(g.coord) || '—') + '</b></span><span>Referente <b>' + esc(sigla(g.ref) || '—') + '</b></span></div></div>';
+      '<div class="ft"><span>Coordinatore <b>' + esc(sigla(g.coord) || '—') + '</b></span>' + (g.ref ? '<span>Referente <b>' + esc(sigla(g.ref)) + '</b></span>' : '') + '</div></div>';
   }
   function lato(chi, gen, ads) {
     const nomeInc = (inc) => { const x = M.incarichi.find((r) => r.id === inc), rep = M.reparti.find((r) => r.id === x.reparto_id); return rep.codice === 'LETTERATURA' || rep.codice === 'TERRITORI' ? rep.nome : x.nome.replace('Addetto ', ''); };

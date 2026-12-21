@@ -57,9 +57,9 @@
   .pu-tz .rg{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:13.5px}
   .pu-tz input[type=text],.pu-tz select{border:1px solid var(--rule);border-radius:6px;padding:8px;background:#fff;font:inherit;font-size:14px;max-width:100%;box-sizing:border-box}
   .pu-tz label{display:flex;gap:7px;align-items:center;cursor:pointer}
-  .pu-gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .pu-gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}
   .pu-gg div{display:flex;gap:4px}.pu-gg input{width:100%;min-width:0;font-weight:700}.pu-gg button{border:1px solid var(--rule);background:#fff;border-radius:6px;width:36px;cursor:pointer;color:#B3261E;font-size:16px;flex:none}
-  .pu-seg{display:inline-flex;border:1px solid #A86F00;border-radius:7px;overflow:hidden}.pu-seg button{border:0;background:#fff;color:#7A5200;padding:8px 13px;font:inherit;font-weight:700;font-size:13px;cursor:pointer}.pu-seg button.on{background:#A86F00;color:#fff}
+  .pu-gg button.su{color:#7A5200}.pu-gg button:disabled{opacity:.3}.pu-seg{display:inline-flex;border:1px solid #A86F00;border-radius:7px;overflow:hidden}.pu-seg button{border:0;background:#fff;color:#7A5200;padding:8px 13px;font:inherit;font-weight:700;font-size:13px;cursor:pointer}.pu-seg button.on{background:#A86F00;color:#fff}
   .pu-ch{display:flex;flex-wrap:wrap;gap:6px}.pu-ch button{border:1px solid var(--rule);background:#F5F3EF;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--slate);text-decoration:line-through}.pu-ch button.on{background:#FBF1DC;border-color:#A86F00;color:#7A5200;font-weight:700;text-decoration:none}
   .pu-av{margin:0;padding:8px 10px;background:#FFF6E5;border-left:4px solid #D79A1E;font-size:13px;line-height:1.4}.pu-av.no{background:#FCEDEC;border-color:#B3261E}.pu-av.ok{background:#EEF5E8;border-color:#5B8C3A}
   .pu-ant{display:grid;gap:14px}.pu-ant>*{min-width:0}@media(min-width:980px){.pu-ant{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
@@ -255,6 +255,7 @@
   /* Referente: uno per la settimana; se è stato cambiato per una sola adunanza (dalla Turnazione reparti) si vedono tutti e due. */
   function referente(w, e) {
     const i = chiA(e, 'r', 'I'), f = chiA(e, 'r', 'F');
+    if (e.g2 && !i && !f) return '<td></td>'; // con due gruppi il referente non c'è
     if (i === f) return '<td data-l="Referente" class="ad"><small class="g">settimana</small>' + selPersona(w, 'r', i, 'ref') + avviso(w, i, 'r') + '</td>';
     return '<td data-l="Referente" class="ad">' + [['I', i], ['F', f]].map(([t, v]) => '<small class="g">' + giorno(w.ad && w.ad[t]) + '</small>' + selPersona(w, 'r' + t, v, 'ref', t) + avviso(w, v, 'r', t)).join('') + '</td>';
   }
@@ -274,12 +275,27 @@
 
   /* ── Crea la turnazione ── */
   const primaLibera = () => { const l = U.d.settimane.filter((w) => w.lunedi > U.d.oggi && !saltata(w, U.d.righe[w.lunedi])); return (l[0] || U.d.settimane[U.d.settimane.length - 1]).lunedi; };
+  /** I gruppi nell'ordine in cui toccano nel calendario da «dal» in poi (poi gli altri dell'anagrafica): così il primo giro segue l'ordine di adesso. */
+  function ordineCalendario(dal) {
+    const out = [], D = U.d, metti1 = (g) => { if (g && !out.some((x) => min(x) === min(g))) out.push(g); };
+    D.settimane.forEach((w) => { if (w.lunedi >= dal) gruppiDi(D.righe[w.lunedi]).forEach(metti1); });
+    const v = out.filter((g) => D.gruppi.some((x) => min(x) === min(g))); // solo i gruppi di oggi
+    D.gruppi.forEach((g) => { if (!v.some((x) => min(x) === min(g))) v.push(g); });
+    return v;
+  }
+  /** Il primo giro: 1° + 2°, 3° + 4°… nell'ordine dell'elenco. Solo se la turnazione comincia adesso (niente settimane già fatte con lo stesso sistema). */
+  function primoGiro() {
+    const T = U.tz, G = puliti(), out = [];
+    if (U.d.settimane.some((w) => w.lunedi < T.dal && gruppiDi(U.d.righe[w.lunedi]).length === 2) && T.quanti === 2) return out;
+    for (let i = 0; i + T.quanti <= G.length; i += T.quanti) out.push(G.slice(i, i + T.quanti));
+    return out;
+  }
   function apriPannello() {
     const D = U.d, imp = D.imp || {}, dal = primaLibera(), i = D.settimane.findIndex((w) => w.lunedi === dal);
     // coordinatori: di partenza due mesi (le assenze del sondaggio si conoscono solo per i mesi vicini)
     const fineP = D.settimane.filter((w) => w.lunedi.slice(0, 7) <= mesePiu(dal.slice(0, 7), 1)).pop();
-    U.tz = { gruppi: (imp.gruppi && imp.gruppi.length ? imp.gruppi : D.gruppi).slice(), quanti: imp.quanti || 2, dal: dal, al: D.settimane[D.settimane.length - 1].lunedi, alP: (fineP || D.settimane[i]).lunedi,
-      faiG: true, faiC: true, faiR: true, due: true, rifai: false, storico: false, esclusi: {}, seme: 7, ris: null };
+    U.tz = { gruppi: (imp.gruppi && imp.gruppi.length ? imp.gruppi : ordineCalendario(dal)).slice(), quanti: imp.quanti || 2, dal: dal, al: D.settimane[D.settimane.length - 1].lunedi, alP: (fineP || D.settimane[i]).lunedi,
+      faiG: true, faiC: true, faiR: false, due: true, rifai: false, storico: false, esclusi: {}, seme: 7, ris: null };
   }
   const mesePiu = (m, n) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 7);
   const puliti = () => { const v = []; U.tz.gruppi.forEach((g) => { g = String(g || '').trim(); if (g && !v.some((x) => min(x) === min(g))) v.push(g); }); return v; };
@@ -294,9 +310,10 @@
       if (G.length < T.quanti + 1) throw new Error('Scrivi almeno ' + (T.quanti + 1) + ' gruppi');
       const W = tutte.filter((w) => nel(w, T.al));
       if (!W.length) throw new Error('Nessuna settimana nel periodo scelto');
-      const x = M.gruppi({ settimane: W, gruppi: G, quanti: T.quanti, seme: T.seme, prima: tutte.filter((w) => w.lunedi < T.dal && gruppiDi(D.righe[w.lunedi]).length).map((w) => gruppiDi(D.righe[w.lunedi])) });
+      const x = M.gruppi({ settimane: W, gruppi: G, quanti: T.quanti, seme: T.seme, primi: primoGiro(), prima: tutte.filter((w) => w.lunedi < T.dal && gruppiDi(D.righe[w.lunedi]).length).map((w) => gruppiDi(D.righe[w.lunedi])) });
       W.forEach((w, i) => {
         const e = righe[w.lunedi] = Object.assign({}, righe[w.lunedi] || {}); e.g = x[i][0]; if (x[i][1]) e.g2 = x[i][1]; else delete e.g2;
+        if (e.g2) { metti(e, 'r', '', ''); nuove[w.lunedi] = true; return; } // con due gruppi il referente non c'è
         const ok = ['I', 'F'].map((t) => { const v = chiA(e, 'r', t), p = pers(v); return v && p && !ha(e, p.gruppo) ? '' : v; }); // via il referente che non è più di turno
         metti(e, 'r', ok[0], ok[1]); nuove[w.lunedi] = true;
       });
@@ -344,16 +361,17 @@
       '<div class="pu-sez">' + spunta('faiG', '<b>Gruppi</b>');
     if (T.faiG) h += '<div class="rg"><span>Ogni settimana puliscono</span><span class="pu-seg"><button type="button" data-pt="quanti" data-v="1" class="' + (T.quanti === 1 ? 'on' : '') + '">1 gruppo</button><button type="button" data-pt="quanti" data-v="2" class="' + (T.quanti === 2 ? 'on' : '') + '">2 gruppi insieme</button></span>' +
       '<span>fino al</span><select data-pt="campo" data-v="al">' + opz(T.al, T.dal) + '</select></div>' +
-      '<div><h4>I gruppi (' + n + ')</h4><div class="pu-gg">' + T.gruppi.map((g, i) => '<div><input type="text" data-pt="nome" data-v="' + i + '" value="' + esc(g) + '" placeholder="Nome del gruppo" aria-label="Gruppo ' + (i + 1) + '"><button type="button" data-pt="via" data-v="' + i + '" aria-label="Togli ' + esc(g) + '">×</button></div>').join('') + '</div>' +
+      '<div><h4>I gruppi (' + n + ')</h4><div class="pu-gg">' + T.gruppi.map((g, i) => '<div><button type="button" class="su" data-pt="su" data-v="' + i + '" aria-label="Sposta prima"' + (i ? '' : ' disabled') + '>↑</button><input type="text" data-pt="nome" data-v="' + i + '" value="' + esc(g) + '" placeholder="Nome del gruppo" aria-label="Gruppo ' + (i + 1) + '"><button type="button" data-pt="via" data-v="' + i + '" aria-label="Togli ' + esc(g) + '">×</button></div>').join('') + '</div>' +
       '<div class="rg" style="margin-top:8px"><button class="btn small soft" data-pt="piu">+ Aggiungi gruppo</button><button class="btn small soft" data-pt="anag">Riprendi dall\'anagrafica</button></div></div>' +
+      (primoGiro().length ? '<p class="pu-av ok"><b>Primo giro:</b> ' + primoGiro().map((k) => esc(k.join(' + '))).join(' · ') + '. Segue l\'ordine dell\'elenco: per cambiarlo usa le frecce ↑.</p>' : '') +
       (T.quanti === 2 && n > 2 ? '<p class="rp-aiuto" style="margin:0">Con ' + n + ' gruppi gli abbinamenti sono ' + n * (n - 1) / 2 + ': in ' + n * (n - 1) / 2 + ' settimane ognuno pulisce una volta con ciascuno degli altri, poi si ricomincia.</p>' : '') +
       (ignoti.length ? '<p class="pu-av">Non ' + (ignoti.length > 1 ? 'sono' : 'è') + ' in anagrafica: <b>' + esc(ignoti.join(', ')) + '</b>. La turnazione dei gruppi funziona lo stesso; per i coordinatori e i referenti serve che i fratelli abbiano quel gruppo in anagrafica.</p>' : '');
-    h += '</div><div class="pu-sez"><div class="rg">' + spunta('faiC', '<b>Coordinatori</b>') + spunta('faiR', '<b>Referenti</b>') + '</div>';
+    h += '</div><div class="pu-sez"><div class="rg">' + spunta('faiC', '<b>Coordinatori</b>') + (T.quanti === 1 ? spunta('faiR', '<b>Referenti</b>') : '') + '</div>';
     if (T.faiC || T.faiR) h += (T.faiC ? '<div class="rg"><span class="pu-seg"><button type="button" data-pt="due" data-v="1" class="' + (T.due ? 'on' : '') + '">Uno per adunanza</button><button type="button" data-pt="due" data-v="" class="' + (T.due ? '' : 'on') + '">Uno per tutta la settimana</button></span></div>' : '') +
       '<div class="rg"><span>fino al</span><select data-pt="campo" data-v="alP">' + opz(T.alP, T.dal) + '</select></div>' +
       (T.faiC ? '<div><h4>Coordinatori in turnazione</h4>' + chips('c', 'coord') + '</div>' : '') + (T.faiR ? '<div><h4>Referenti in turnazione</h4>' + chips('r', 'ref') + '</div>' : '') +
       '<div class="rg">' + (T.quanti === 2 ? spunta('storico', 'Conta anche i turni di prima, con un gruppo alla volta') : '') + spunta('rifai', 'Rifai anche quelli già scelti') + '</div>' +
-      (T.faiC && sc.length ? '<p class="pu-av">Senza un coordinatore abilitato: <b>' + esc(sc.join(', ')) + '</b>. Quando tocca a loro propongo il coordinatore di un altro gruppo. Per coprirli abilita un fratello in anagrafica («Coordinatore pulizie»).</p>' : '') +
+      (T.faiC && sc.length ? '<p class="pu-av">Senza un coordinatore abilitato: <b>' + esc(sc.join(', ')) + '</b>. Quando tocca a loro propongo i coordinatori del reparto, a rotazione.</p>' : '') +
       (T.faiR && sr.length ? '<p class="pu-av">Senza un referente abilitato: <b>' + esc(sr.join(', ')) + '</b>.</p>' : '');
     h += '</div><div class="rg"><button class="btn" data-pt="calcola" style="background:#A86F00;border-color:#A86F00">' + (T.ris ? 'Ricalcola' : 'Mostra l\'anteprima') + '</button>' + (T.ris ? '<button class="btn soft" data-pt="altra">Un\'altra proposta</button>' : '') + '</div>';
     if (T.ris) h += anteprima();
@@ -364,11 +382,11 @@
   function anteprima() {
     const T = U.tz, D = U.d, R = T.ris, N = R.nuove, sett = D.settimane.filter((w) => N.indexOf(w.lunedi) >= 0), nm = (id) => esc(nomePers(D, id, true)) || '<span style="color:#B3261E">nessuno</span>';
     const haP = (w) => (T.faiC || T.faiR) && w.lunedi <= T.alP;
-    let h = '<div class="pu-sez"><h4>Anteprima · non ancora salvata</h4><div class="pu-ant"><div style="max-height:900px;overflow:auto"><table class="set"><thead><tr><th>Settimana</th><th>Gruppi</th><th>Coordinatori</th><th>Referente</th></tr></thead><tbody>' + sett.map((w) => {
+    let h = '<div class="pu-sez"><h4>Anteprima · non ancora salvata</h4><div class="pu-ant"><div style="max-height:900px;overflow:auto"><table class="set"><thead><tr><th>Settimana</th><th>Gruppi</th><th>Coordinatori</th>' + (T.faiR ? '<th>Referente</th>' : '') + '</tr></thead><tbody>' + sett.map((w) => {
       const e = R.righe[w.lunedi], ad = ['I', 'F'].filter((t) => !w.ad || w.ad[t]);
       const righe = (x) => { const v = ad.map((t) => chiA(e, x, t)); return !haP(w) && !v.some(Boolean) ? '' : v.every((y) => y === v[0]) ? nm(v[0]) : ad.map((t, i) => '<span style="white-space:nowrap">' + giorno(w.ad && w.ad[t]) + ' ' + nm(v[i]) + '</span>').join('<br>'); };
       const c = righe('c'), rr = righe('r');
-      return '<tr><td>' + dm(w.lunedi) + '</td><td class="gr" data-l="Gruppi"><b>' + esc(gruppiDi(e).join(' + ')) + '</b></td>' + (c ? '<td data-l="Coord.">' + c + '</td>' : '<td></td>') + (rr ? '<td data-l="Referente">' + rr + '</td>' : '<td></td>') + '</tr>';
+      return '<tr><td>' + dm(w.lunedi) + '</td><td class="gr" data-l="Gruppi"><b>' + esc(gruppiDi(e).join(' + ')) + '</b></td>' + (c ? '<td data-l="Coord.">' + c + '</td>' : '<td></td>') + (!T.faiR ? '' : rr ? '<td data-l="Referente">' + rr + '</td>' : '<td></td>') + '</tr>';
     }).join('') + '</tbody></table></div><div style="display:grid;gap:12px;align-content:start">';
     if (T.faiG) {
       const G = R.gruppi, per = {}; N.filter((l) => l <= T.al).forEach((l) => gruppiDi(R.righe[l]).forEach((g) => { per[g] = (per[g] || 0) + 1; }));
@@ -425,11 +443,12 @@
       return applica(out, imp, 'Nome cambiato').catch((e) => { u.disabled = false; P.toast(e.message, true); });
     }
     T.ris = null; // ogni scelta diversa toglie l'anteprima vecchia
-    if (k === 'quanti') T.quanti = Number(v);
+    if (k === 'quanti') { T.quanti = Number(v); if (T.quanti === 2) T.faiR = false; }
+    if (k === 'su') { const i = Number(v); T.gruppi.splice(i - 1, 0, T.gruppi.splice(i, 1)[0]); }
     if (k === 'due') T.due = !!v;
     if (k === 'via') T.gruppi.splice(Number(v), 1);
     if (k === 'piu') T.gruppi.push('');
-    if (k === 'anag') T.gruppi = U.d.gruppi.slice();
+    if (k === 'anag') T.gruppi = ordineCalendario(T.dal);
     if (k === 'chip') T.esclusi[v] = !T.esclusi[v];
     rd();
     if (k === 'piu') { const x = document.querySelectorAll('#puTz [data-pt="nome"]'); if (x.length) x[x.length - 1].focus(); }

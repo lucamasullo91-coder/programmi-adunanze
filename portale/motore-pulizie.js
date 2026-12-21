@@ -2,6 +2,8 @@
  * Solo calcoli, nessun nome in questo file. Lo usa pulizie.js; si può provare da solo con Node.
  *
  * gruppi({ settimane, gruppi, quanti, prima, seme }) → [[g, g2], …] una voce per settimana
+ *   primi: abbinamenti già decisi per le prime settimane (il primo giro, nell'ordine dei gruppi);
+ *   0. a giri: nessun gruppo torna finché non hanno pulito tutti gli altri;
  *   1. ogni abbinamento si ripete solo quando sono stati fatti tutti gli altri (tutti con tutti);
  *   2. stesso numero di turni per ogni gruppo; 3. mai due settimane di fila; 4. riposi il più possibile uguali.
  * persone({ posti, coord, ref, ... }) → sceglie coordinatori (per adunanza o per settimana) e referenti. */
@@ -25,22 +27,25 @@
     const comb = [];
     for (let a = 0; a < n; a++) { if (q === 1) comb.push([a]); else for (let b = a + 1; b < n; b++) comb.push([a, b]); }
     const passo = n / q; // ogni quante settimane tocca a un gruppo
+    const primi = (o.primi || []).map((gg) => gg.map((g) => ix.get(String(g).toLowerCase()))).filter((k) => k.length === q && k.every((x) => x !== undefined));
     let meglio = null, costoM = Infinity;
-    const giri = Math.max(60, Math.min(700, Math.round(400000 / (W * comb.length))));
+    const giri = Math.max(60, Math.min(20000, Math.round(9000000 / (W * comb.length))));
     for (let g = 0; g < giri; g++) {
       const cp = new Map(cp0), c = c0.map((x) => x - min0), ult = ultimo0.slice(), out = [];
       let costo = 0;
       for (let w = 0; w < W && costo < costoM; w++) {
         const minP = q === 2 ? Math.min.apply(null, comb.map(([a, b]) => cp.get(chiave(a, b)) || 0)) : 0, minC = Math.min.apply(null, c);
         let sc = null, ss = Infinity;
-        comb.forEach((k) => {
-          let s = q === 2 ? ((cp.get(chiave(k[0], k[1])) || 0) - minP) * 60 : 0;
-          k.forEach((x) => { const rip = w - ult[x]; s += (c[x] - minC) * 12 + (rip <= 1 ? 40 : 0) + Math.max(0, passo - rip) * 5 - Math.min(rip, passo * 2) * 0.8; });
+        const attesa = c.filter((x) => x === minC).length, giusti = Math.min(q, attesa); // chi deve ancora pulire in questo giro viene prima
+        if (primi[w]) sc = primi[w]; else comb.forEach((k) => {
+          if (k.filter((x) => c[x] === minC).length < giusti) return;
+          let s = q === 2 ? ((cp.get(chiave(k[0], k[1])) || 0) - minP) * 90 : 0;
+          k.forEach((x) => { const rip = w - ult[x]; s += (c[x] - minC) * 30 + (rip <= 1 ? 40 : 0) + Math.max(0, passo - rip) * 5 - Math.min(rip, passo * 2) * 0.8; });
           s += r() * 9;
           if (s < ss) { ss = s; sc = k; }
         });
-        if (q === 2) { const kk = chiave(sc[0], sc[1]), v = cp.get(kk) || 0; costo += (v - minP) * 80; cp.set(kk, v + 1); }
-        sc.forEach((x) => { const rip = w - ult[x]; if (rip <= 1) costo += 60; if (rip < 50) costo += (rip - passo) * (rip - passo) * 1.5; c[x]++; ult[x] = w; });
+        if (q === 2) { const kk = chiave(sc[0], sc[1]), v = cp.get(kk) || 0; costo += (v - minP) * 500; cp.set(kk, v + 1); }
+        sc.forEach((x) => { const rip = w - ult[x]; costo += (c[x] - minC) * 45; if (rip <= 1) costo += 150; if (rip < 50) costo += (rip - passo) * (rip - passo) * 1.5; c[x]++; ult[x] = w; });
         const d = Math.max.apply(null, c) - Math.min.apply(null, c);
         costo += d > 1 ? (d - 1) * 8 : 0;
         out.push(sc);

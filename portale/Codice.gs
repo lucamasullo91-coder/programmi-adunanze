@@ -2118,10 +2118,11 @@ function avvisoPulizie_(p, oggi, invia, foto) {
     const date = datePul_(oggi);
     [['c', 'Coordinatore'], ['r', 'Referente']].forEach(([x, nome]) => {
       const i = pulA_(e, x, 'I'), f = pulA_(e, x, 'F');
+      if (x === 'r' && !i && !f) return;
       if (i === f) t += '\n' + nome + ': ' + nomePul_(i);
       else [['I', i, 'infrasettimanale'], ['F', f, 'fine settimana']].forEach(([y, chi, et]) => { t += '\n' + nome + ' ' + (date[y] ? giornoIt_(date[y]).split(' ')[0] : et) + ': ' + nomePul_(chi); });
     });
-    if (e.gg || e.gd) t += '\n\n🧽 Pulizia generale' + (e.gd ? ' · ' + giornoIt_(e.gd) : '') + '\nGruppo: ' + String(e.gg || '—').toUpperCase() + '\nCoordinatore: ' + nomePul_(e.gc) + '\nReferente: ' + nomePul_(e.gr);
+    if (e.gg || e.gd) t += '\n\n🧽 Pulizia generale' + (e.gd ? ' · ' + giornoIt_(e.gd) : '') + '\nGruppo: ' + String(e.gg || '—').toUpperCase() + '\nCoordinatore: ' + nomePul_(e.gc) + (e.gr ? '\nReferente: ' + nomePul_(e.gr) : '');
     invia(t);
     const conf = confermeRepartiWA_()[oggi] || {}, png = conf.png || {}, testi = conf.testi || {};
     if (png.pul) foto(png.pul, 'Pulizie · settimana dal ' + giornoIt_(oggi).replace(/^lunedì /, ''));
@@ -2724,6 +2725,7 @@ function repartiPerProgramma_(pubblicati) {
       const cb = x.pulizieCambi || {}, pulRighe = [];
       [['c', 'Coordinatore', 'PUL_COORD'], ['r', 'Referente', 'PUL_REF']].forEach(([r, et, inc]) => {
         const di = (suf) => { const v = (cb[w.lunedi + suf] || {})[r]; return v ? sg[v] || '' : chi(inc, 1, null); }, i = di('-INFRA'), f = di('-FINE');
+        if (r === 'r' && !i && !f) return;
         if (i === f) pulRighe.push([et, i]);
         else w.adunanze.forEach((a) => pulRighe.push([et + ' ' + breveIt_(a.data).split(' ')[0].toLowerCase(), a.tipo === 'inf' ? i : f]));
       });
@@ -3258,6 +3260,7 @@ function pulisciPul_(riga) {
   if (riga && /^\d{1,2}:\d{2}$/.test(String(riga.go || '').trim())) pulita.go = String(riga.go).trim().padStart(5, '0');
   if (riga && String(riga.n || '').trim()) pulita.n = String(riga.n).trim().slice(0, 120);
   if (pulita.g2 && (!pulita.g || pulita.g2.toLowerCase() === pulita.g.toLowerCase())) { if (!pulita.g) pulita.g = pulita.g2; delete pulita.g2; }
+  if (pulita.g2) ['r', 'rI', 'rF'].forEach((x) => { delete pulita[x]; }); // con due gruppi insieme il referente non c'è
   return normalizzaPul_(pulita);
 }
 /** Più settimane in una volta (turnazione dei gruppi, coordinatori, cambio di nome di un gruppo): per ogni lunedì solo i campi da cambiare
@@ -3316,6 +3319,7 @@ function cambioPulizia(k, lunedi, campo, valore) {
     if (valore) {
       const p = persone_().find((y) => y.id === valore);
       if (!p) throw new Error('Persona non trovata in anagrafica.');
+      if (campo.charAt(0) === 'r' && e.g2) throw new Error('Con due gruppi insieme il referente non c\'è.');
       if (campo.charAt(0) === 'r' && e.g && !gruppiPul_(e).some((g) => g.toLowerCase() === String(p.gruppo || '').toLowerCase())) throw new Error('Il referente deve essere di un gruppo di turno (' + gruppiPulTesto_(e) + ').');
     }
     const ru = campo.charAt(0), I = pulA_(e, ru, 'I'), F = pulA_(e, ru, 'F');

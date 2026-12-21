@@ -90,7 +90,7 @@ export function modelliReparti(s: SettWA, cong: string, mese?: { infra?: string;
         voci: [
           { etichetta: p.gruppo.includes(" + ") ? "Gruppi" : "Gruppo", testo: p.gruppo },
           ...persone("Coordinatore", p.coord, p.diversi?.map((d) => ({ data: d.data, chi: d.coord }))),
-          ...persone("Referente", p.ref, p.diversi?.map((d) => ({ data: d.data, chi: d.ref }))),
+          ...persone("Referente", p.ref, p.diversi?.map((d) => ({ data: d.data, chi: d.ref }))).filter((x) => x.nomi[0]?.v),
         ],
       },
     ];
@@ -103,7 +103,7 @@ export function modelliReparti(s: SettWA, cong: string, mese?: { infra?: string;
           ...(p.generale.data ? [{ etichetta: "Giorno", testo: giornoIt(p.generale.data) }] : []),
           { etichetta: "Gruppo", testo: p.generale.gruppo },
           { etichetta: "Coordinatore", nomi: [nm(p.generale.coord)] },
-          { etichetta: "Referente", nomi: [nm(p.generale.ref)] },
+          ...(p.generale.ref?.v ? [{ etichetta: "Referente", nomi: [nm(p.generale.ref)] }] : []),
         ],
       });
     out.pul = {
