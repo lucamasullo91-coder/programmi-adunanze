@@ -183,7 +183,7 @@
       etichetta: (inc) => { const p = M.posti.find((x) => x.incarico.id === inc); return p ? M.etichetta(p).replace(/ \d.*$/, '') : inc; },
       settimanaPrima: R.d.settimanaPrima, precedenti: R.d.storico.filter((t) => R.d.settimanaPrima && t.settimana_id === R.d.settimanaPrima.id) });
     // chi fa un compito che dura dopo l'adunanza anche se il suo gruppo pulisce: si copre lo stesso, ma decide chi compila
-    c.turni.forEach((t) => { if (t.adunanza_id && M.dopo(c, t.incarico_id) && diTurno(t.persona_id, t.settimana_id)) { const a = c.adunanze.find((x) => x.id === t.adunanza_id), p = posto(t.incarico_id, t.posizione); if (a && p) testi.unshift({ primo: true, testo: nomeIntero(t.persona_id) + ' · ' + corto(a.data) + ' · ' + M.etichetta(p) + ': il suo gruppo è di turno alle pulizie', settimana_id: t.settimana_id }); } });
+    c.turni.forEach((t) => { if (t.adunanza_id && M.dopo(c, t.incarico_id, t.posizione) && diTurno(t.persona_id, t.settimana_id)) { const a = c.adunanze.find((x) => x.id === t.adunanza_id), p = posto(t.incarico_id, t.posizione); if (a && p) testi.push({ tipo: 'pulisce', testo: nomeIntero(t.persona_id) + ' · ' + corto(a.data) + ' · ' + M.etichetta(p) + ': il suo gruppo è di turno alle pulizie', settimana_id: t.settimana_id }); } });
     R.d.settimane.forEach((w) => [['r', 'referente']].forEach(([r, ruolo]) => {
       const via = {};
       c.adunanze.filter((a) => a.settimana_id === w.id && !a.nessuna).forEach((a) => {
@@ -205,19 +205,23 @@
   }
   function vistaTurni() {
     const c = ctx(), rv = revisione(), n = conteggi();
-    let h = '<p class="rp-aiuto"><b>Proponi</b> compone la turnazione con le regole di sempre: abilitazioni dell\'anagrafica, assenze (sondaggio e quelle che segni tu), chi ha una parte che impegna (letta dai programmi), un incarico da fermo + uno di audio/video, stesso coordinatore uscieri per la settimana, niente stesso posto due settimane di fila, equità con i tre mesi prima. Sceglie anche il <b>coordinatore delle pulizie</b> di ogni adunanza. Chi è di un gruppo di turno alle pulizie va di preferenza all\'audio/video: se finisce in un compito che dura dopo l\'adunanza lo trovi in «Da rivedere». I gruppi si decidono nel Programma pulizie.</p>';
+    let h = '<p class="rp-aiuto"><b>Proponi</b> compone la turnazione con le regole di sempre: abilitazioni dell\'anagrafica, assenze (sondaggio e quelle che segni tu), chi ha una parte che impegna (letta dai programmi), un incarico da fermo + uno di audio/video, stesso coordinatore uscieri per la settimana, niente stesso posto due settimane di fila, equità con i tre mesi prima. Sceglie anche il <b>coordinatore delle pulizie</b> di ogni adunanza. Chi è di un gruppo di turno alle pulizie prende di preferenza un incarico che lo lascia libero dopo l\'adunanza: audio/video o il secondo posto dell\'auditorium. Lo stesso ruolo mercoledì e domenica si ripete solo se non c\'è nessun altro. Quello che non si riesce a evitare lo trovi in «Da rivedere». I gruppi si decidono nel Programma pulizie.</p>';
     h += '<div class="rp-bar"><button class="btn" data-rp="proponi" data-v="tutto">Proponi tutto</button><button class="btn soft" data-rp="proponi" data-v="vuoti">Completa i posti vuoti</button>' +
       '<button class="btn soft" data-rp="proponi" data-v="altra">Un\'altra proposta</button><button class="btn soft" data-rp="svuota">Svuota</button></div>';
     if (R.d.partiErrore) h += '<p class="nota" style="color:#B3261E">' + esc(R.d.partiErrore) + ' Le parti non sono considerate.</p>';
     if (R.d.mancano.length) h += '<p class="nota">Non hanno ancora risposto al sondaggio <b>' + R.d.mancano.length + '</b> fratelli in turnazione: per loro valgono solo le assenze che segni tu. <a href="#" data-rp="tab" data-v="assenze">Vedi chi</a></p>';
-    const tot = rv.testi.length + rv.mappa.size + (rv.vuoti.length ? 1 : 0);
-    if (tot) {
-      h += '<details class="rp-rev"' + (R.aperta ? ' open' : '') + '><summary>Da rivedere (' + tot + ')</summary><ul>' +
-        rv.testi.filter((t) => t.primo).map((t) => '<li><b>' + esc(t.testo) + '</b></li>').reverse().join('') +
-        [...rv.mappa.entries()].map(([k, m]) => { const [s, a, inc, pos] = k.split('|'); const ad = c.adunanze.find((x) => x.id === a); const t = turno(s, inc, Number(pos), a || null);
-          return '<li><b>' + esc(t ? sigla(t.persona_id) : '') + '</b> · ' + (ad ? corto(ad.data) : 'settimana del ' + s.slice(8)) + ' · ' + esc(M.etichetta(posto(inc, Number(pos)) || { reparto: {}, incarico: { nome: inc, posti: 1 } })) + ': ' + esc(m.join(', ')) + '</li>'; }).join('') +
-        rv.testi.filter((t) => !t.primo).map((t) => '<li>' + esc(t.testo.replace(/\.$/, '')) + (t.settimana_id ? ' <span style="color:var(--muted)">(' + intervallo(t.settimana_id) + ')</span>' : '') + '</li>').join('') +
-        (rv.vuoti.length ? '<li>Posti vuoti (' + rv.vuoti.length + '): ' + esc(rv.vuoti.slice(0, 12).join(' · ')) + (rv.vuoti.length > 12 ? '…' : '') + '</li>' : '') + '</ul></details>';
+    // Riepilogo per tipo: in alto quello che va deciso, in fondo (chiuso) quello che è solo da sapere
+    const riga = (t) => '<li>' + esc(t.testo.replace(/\.$/, '')) + (t.settimana_id && t.tipo !== 'pulisce' ? ' <span style="color:var(--muted)">(' + intervallo(t.settimana_id) + ')</span>' : '') + '</li>';
+    const di = (...tipi) => rv.testi.filter((t) => tipi.indexOf(t.tipo) >= 0).map(riga), info = ['carico', 'scambio', 'di_fila', 'ripetuto'];
+    const conflitti = [...rv.mappa.entries()].map(([k, m]) => { const [s, a, inc, pos] = k.split('|'); const ad = c.adunanze.find((x) => x.id === a); const t = turno(s, inc, Number(pos), a || null) || c.turni.find((x) => x.adunanza_id === a && x.incarico_id === inc);
+      return '<li><b>' + esc(t ? sigla(t.persona_id) : '') + '</b> · ' + (ad ? corto(ad.data) : 'settimana del ' + s.slice(8)) + ' · ' + esc(inc === 'PUL_COORD' ? 'Coordinatore pulizie' : M.etichetta(posto(inc, Number(pos)) || { reparto: {}, incarico: { nome: inc, posti: 1 } })) + ': ' + esc(m.join(', ')) + '</li>'; });
+    const parti = [['Incarichi non compatibili', conflitti], ['Posti vuoti', rv.vuoti.map((x) => '<li>' + esc(x) + '</li>')], ['Il suo gruppo pulisce, ma ha un incarico dopo l\'adunanza', di('pulisce')],
+      ['Stesso ruolo due volte nella settimana', di('doppio')], ['Da controllare', rv.testi.filter((t) => info.concat('pulisce', 'doppio').indexOf(t.tipo) < 0).map(riga)]];
+    const sez = (x) => (x[1].length ? '<p style="margin:8px 0 2px;font-weight:700;font-size:13px">' + x[0] + ' (' + x[1].length + ')</p><ul style="margin:0">' + x[1].join('') + '</ul>' : '');
+    const tot = parti.reduce((n, x) => n + x[1].length, 0), sapere = [['Equità', di('carico', 'scambio')], ['Stesso posto due settimane di fila', di('di_fila')], ['Stesso posto più di due volte nel mese', di('ripetuto')]];
+    if (R.st.turni.some((t) => t.adunanza_id)) {
+      h += '<details class="rp-rev"' + (R.aperta ? ' open' : '') + '><summary>Da rivedere (' + tot + ')</summary>' + (tot ? parti.map(sez).join('') : '<p style="margin:6px 0;font-size:13px">Nessun conflitto.</p>') +
+        (sapere.some((x) => x[1].length) ? '<details style="margin-top:10px"><summary style="font-weight:600;font-size:13px">Solo da sapere (' + sapere.reduce((n, x) => n + x[1].length, 0) + ')</summary>' + sapere.map(sez).join('') + '</details>' : '') + '</details>';
     }
     R.d.settimane.forEach((w, i) => {
       const ads = c.adunanze.filter((a) => a.settimana_id === w.id).sort((a, b) => a.data.localeCompare(b.data));
@@ -239,12 +243,12 @@
           const opz = cand.map((id) => persona(id)).filter(Boolean).sort((x, y) => x.cognome.localeCompare(y.cognome, 'it')).map((pp) => {
             const ost = M.ostacoli(pp.id, a, w, c, t, p.incarico.id);
             const parte = R.d.parti.find((x) => x.adunanza_id === a.id && x.assegnata_id === pp.id);
-            return '<option value="' + pp.id + '"' + (t && t.persona_id === pp.id ? ' selected' : '') + '>' + esc(pp.sigla) + (ost.length ? '  (' + esc(ost[0] === 'ha una parte' && parte ? 'parte: ' + parte.codice : ost[0]) + ')' : parte ? '  (parte: ' + esc(parte.codice) + ')' : '') + (!(t && t.persona_id === pp.id) && !ost.length && M.dopo(c, p.incarico.id) && diTurno(pp.id, w.id) ? '  (il suo gruppo pulisce)' : '') + '</option>';
+            return '<option value="' + pp.id + '"' + (t && t.persona_id === pp.id ? ' selected' : '') + '>' + esc(pp.sigla) + (ost.length ? '  (' + esc(ost[0] === 'ha una parte' && parte ? 'parte: ' + parte.codice : ost[0]) + ')' : parte ? '  (parte: ' + esc(parte.codice) + ')' : '') + (!(t && t.persona_id === pp.id) && !ost.length && M.dopo(c, p.incarico.id, p.posizione) && diTurno(pp.id, w.id) ? '  (il suo gruppo pulisce)' : '') + '</option>';
           }).join('');
           const altri = R.d.persone.filter((pp) => cand.indexOf(pp.id) < 0 && inTurnoSet().has(pp.id)).sort((x, y) => x.cognome.localeCompare(y.cognome, 'it'))
             .map((pp) => '<option value="' + pp.id + '"' + (t && t.persona_id === pp.id ? ' selected' : '') + '>' + esc(pp.sigla) + '</option>').join('');
-          const info = t ? (motivi ? '<small class="w">⚠ ' + esc(motivi.join(', ')) + '</small>' : '<small>' + (n.get(t.persona_id) || 0) + ' turni nel mese · ' + ok.length + ' disponibili per questo posto</small>') + (M.dopo(c, p.incarico.id) && diTurno(t.persona_id, w.id) ? '<small class="w">il suo gruppo è di turno alle pulizie</small>' : '') : '<small>' + ok.length + ' disponibili</small>';
-          h += '<div class="rp-sl' + (motivi ? ' bad' : '') + '"><span class="k">' + esc(M.etichetta(p)) + '</span><select data-rp="turno" data-s="' + w.id + '" data-a="' + a.id + '" data-i="' + p.incarico.id + '" data-p="' + p.posizione + '">' +
+          const info = t ? (motivi ? '<small class="w">⚠ ' + esc(motivi.join(', ')) + '</small>' : '<small>' + (n.get(t.persona_id) || 0) + ' turni nel mese · ' + ok.length + ' disponibili per questo posto</small>') + (M.dopo(c, p.incarico.id, p.posizione) && diTurno(t.persona_id, w.id) ? '<small class="w">il suo gruppo è di turno alle pulizie</small>' : '') : '<small>' + ok.length + ' disponibili</small>';
+          h += '<div class="rp-sl' + (motivi ? ' bad' : '') + '"><span class="k">' + esc(M.etichetta(p)) + (p.incarico.id === 'USC_AUD' ? '<small style="display:block">' + (p.posizione === 1 ? 'resta dopo' : 'libero dopo') + '</small>' : '') + '</span><select data-rp="turno" data-s="' + w.id + '" data-a="' + a.id + '" data-i="' + p.incarico.id + '" data-p="' + p.posizione + '">' +
             '<option value="">—</option><optgroup label="Abilitati">' + opz + '</optgroup>' + (altri ? '<optgroup label="Non abilitati">' + altri + '</optgroup>' : '') + '</select>' + info + '</div>';
         });
         h += rigaCoordinatore(w, a, c, rv, n) + '</div>';
@@ -583,7 +587,7 @@
     if (k === 'tab') { e.preventDefault(); R.tab = v; window.scrollTo(0, 0); return P.disegna(); }
     if (k === 'proponi') {
       if (v === 'tutto' && R.st.turni.some((t) => t.adunanza_id) && !confirm('Rifaccio tutti i turni delle adunanze, compresi i coordinatori delle pulizie? I gruppi restano.')) return;
-      u.disabled = true; u.textContent = 'Calcolo…';
+      u.disabled = true; u.textContent = 'Cerco la migliore…';
       return setTimeout(() => proponi(v), 30);
     }
     if (k === 'svuota') { if (!confirm('Tolgo tutti i turni delle adunanze? Le pulizie restano.')) return; R.st.turni = R.st.turni.filter((t) => !t.adunanza_id); cambiato(); return rd(); }

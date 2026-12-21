@@ -49,6 +49,7 @@
         Do = {
             ALTRO: Ks | Oo | Qs,
             AV: Oo,
+            AV_PRIMA: Ks | Oo, // mixer e PC: anche prima, per preparare
             FERMO: Ks | Qs,
             PULIZIE: Qs
         },
@@ -59,7 +60,7 @@
         let n = new Map(a.map(i => [i.id, i.codice]));
         return new Map(t.map(i => {
             let e = n.get(i.reparto_id);
-            return [i.id, e === "AUDIO_VIDEO" ? "AV" : e === "LETTERATURA" || e === "TERRITORI" ? "FERMO" : e === "PULIZIE" ? "PULIZIE" : "ALTRO"]
+            return [i.id, e === "AUDIO_VIDEO" ? (i.codice === "MIXER" || i.codice === "PC" ? "AV_PRIMA" : "AV") : e === "LETTERATURA" || e === "TERRITORI" ? "FERMO" : e === "PULIZIE" ? "PULIZIE" : "ALTRO"]
         }))
     }
 
@@ -91,16 +92,21 @@
      * Chi pulisce va di preferenza all'audio/video, che finisce con l'adunanza: uscieri, letteratura e territori agli altri gruppi.
      * E' un peso forte e non un divieto: se non c'e' nessun altro il posto si copre lo stesso e la pagina lo segnala.
      * Il coordinatore delle pulizie, al contrario, e' preferibile che sia di un gruppo di turno. */
-    function dopoAdunanza(ctx, inc) {
+    // Dopo l'adunanza restano: coordinatore uscieri, ingresso, il primo dei due dell'auditorium, i due del parcheggio, letteratura e territori.
+    function dopoAdunanza(ctx, inc, posizione) {
+        if (inc === "USC_AUD" && posizione === 2) return !1;
         let k = ctx.classi?.get(inc);
         return k === "ALTRO" || k === "FERMO"
     }
 
-    function pesoPulizie(ctx, persona, settimana, inc) {
+    function pesoPulizie(ctx, persona, settimana, inc, posizione) {
         if (!ctx.diTurno) return 0;
         if (ctx.classi?.get(inc) === "PULIZIE") return ctx.diTurno(persona, settimana) ? 0 : 8;
-        return dopoAdunanza(ctx, inc) && ctx.diTurno(persona, settimana) ? 40 : 0
+        return dopoAdunanza(ctx, inc, posizione) && ctx.diTurno(persona, settimana) ? 40 : 0
     }
+
+    // stesso ruolo alle due adunanze della settimana (escluso il coordinatore uscieri): solo se non c'e' nessun altro
+    var RIPETE = 60;
 
     function Ut(a, t, n, i, e, l) {
         let u = [],
@@ -332,7 +338,7 @@
                         Ai = d.get(w),
                         ql = z(h.posto.incarico.id),
                         N = h.a ? (A(w, ql) + 1 - (Ai?.perGruppo.get(ql) ?? 0)) * 6 + (C(w) + 1 - (Ai?.totale ?? 0)) * 4 : p(w, h.posto.incarico.id) * 10 + r(w) / it * 6;
-                    if (N += T(w) * .01 + o() * 1.2 + (h.a ? pesoPulizie(n, w, h.s.id, h.posto.incarico.id) : 0), !h.a && n.pulizie?.coordinatori.has(h.posto.incarico.id) && Ps(n.pulizie, w, h.s.id) && (N -= 8), a.evita?.some(Z => Z.persona_id === w && Z.settimana_id === h.s.id && Z.incarico_id === h.posto.incarico.id && Z.posizione === h.posto.posizione && Z.adunanza_id === (h.a?.id ?? null)) && (N += 3), h.a) {
+                    if (N += T(w) * .01 + o() * 1.2 + (h.a ? pesoPulizie(n, w, h.s.id, h.posto.incarico.id, h.posto.posizione) : 0), !h.a && n.pulizie?.coordinatori.has(h.posto.incarico.id) && Ps(n.pulizie, w, h.s.id) && (N -= 8), a.evita?.some(Z => Z.persona_id === w && Z.settimana_id === h.s.id && Z.incarico_id === h.posto.incarico.id && Z.posizione === h.posto.posizione && Z.adunanza_id === (h.a?.id ?? null)) && (N += 3), h.a) {
                         let Z = m.has(h.posto.incarico.id);
                         for (let Q of P(h.a)) G(w, Q.id) && !(Z && Q.settimana_id === h.s.id) && (N += 4);
                         let na = M ? U.find(Q => Q.settimana_id === M.id && Q.tipo === h.a.tipo) : void 0;
@@ -344,7 +350,7 @@
                     return m.has(h.posto.incarico.id) && L && O(h.s, L.id) && (N -= 100), m.has(h.posto.incarico.id) && L && Ut(w, L, h.s, {
                         ...n,
                         turni: []
-                    }).length ? N += 50 : L && O(h.s, L.id) && (N += 2), O(M, "*") && (N += h.a ? 3 : 4), N
+                    }).length ? N += 50 : L && O(h.s, L.id) && (N += RIPETE), O(M, "*") && (N += h.a ? 3 : 4), N
                 },
                 sa = new Map(R.map(w => [w, B(w)]));
             R.sort((w, it) => sa.get(w) - sa.get(it)), c.push({
@@ -449,12 +455,12 @@
                     for (let pr of pa.keys()) Y.has(pr) && !et?.has(pr) && (O += 3)
                 }
                 for (let D of xa.values()) O += (D.size - 1) * 30;
-                for (let D of Fa.values()) D > 1 && (O += 4 * (D - 1));
+                for (let D of Fa.values()) D > 1 && (O += RIPETE * (D - 1));
                 for (let D of ha.values())
                     for (let Y of D.values()) Y > 1 && (O += 3 * (Y - 1));
                 if (n.pulizie)
                     for (let D of v) !D.adunanza_id && n.pulizie.coordinatori.has(D.incarico_id) && !Ps(n.pulizie, D.persona_id, D.settimana_id) && (O += 8);
-                for (let D of v) D.adunanza_id && (O += pesoPulizie(n, D.persona_id, D.settimana_id, D.incarico_id));
+                for (let D of v) D.adunanza_id && (O += pesoPulizie(n, D.persona_id, D.settimana_id, D.incarico_id, D.posizione));
                 for (let D of v) P.has(`${D.settimana_id}|${D.adunanza_id}|${D.incarico_id}|${D.posizione}|${D.persona_id}`) && (O += 2);
                 return O
             },
@@ -531,7 +537,7 @@
                     for (let ha = Q + 1; ha < q.length; ha++) {
                         let xa = q[Q],
                             Fa = q[ha];
-                        if (xa[0].persona_id === Fa[0].persona_id || z(xa[0].incarico_id) === z(Fa[0].incarico_id)) continue;
+                        if (xa[0].persona_id === Fa[0].persona_id || z(xa[0].incarico_id) === z(Fa[0].incarico_id) && xa[0].incarico_id !== "USC_AUD") continue;
                         let D = xa[0].persona_id,
                             Y = Fa[0].persona_id;
                         Ai(() => {
@@ -566,7 +572,17 @@
                     }
             if (!O) break
         }
-        return v
+        return Object.defineProperty(v, "costo", { value: it }), v
+    }
+
+    /* Piu' partenze diverse, si tiene la turnazione migliore (meno ripetizioni e conflitti, piu' equita'). Prima contano i posti coperti. */
+    function migliore(a) {
+        let t0 = Date.now(), best = null, seme = a.seme ?? 7;
+        for (let i = 0; i < 12 && (i === 0 || Date.now() - t0 < 5000); i++) {
+            let v = Xm({ ...a, seme: seme + i * 7919 });
+            (!best || v.length > best.length || v.length === best.length && (v.costo ?? 0) < (best.costo ?? 0) - 1e-9) && (best = v);
+        }
+        return best
     }
 
     function jm(a) {
@@ -707,6 +723,6 @@ G.MotoreReparti = {
   // il coordinatore delle pulizie si propone adunanza per adunanza, con la stessa equità degli altri turni
   postoPulizie: Object.assign({}, Hl.find(function (a) { return a.incarico.id === 'PUL_COORD'; }), { livello: 'ADUNANZA' }), dopo: dopoAdunanza,
   classi: wm(wl, vn), eccezioni: qm(wl, vn), ritardo: Js,
-  proponi: Xm, revisione: jm, problemi: Ym, candidati: Si, ostacoli: Ut, etichetta: $s,
+  proponi: migliore, revisione: jm, problemi: Ym, candidati: Si, ostacoli: Ut, etichetta: $s,
 };
 })(window);
