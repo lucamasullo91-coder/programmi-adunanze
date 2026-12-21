@@ -121,6 +121,11 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   - fine settimana: presidente, conduttore e lettore della Torre di Guardia.
   - Preghiere, lettura biblica ed Efficaci nel ministero **non** escludono. Letteratura, territori e pulizie restano possibili.
 - Le parti si leggono dai programmi adunanze, non si segnano a mano.
+- **Quando impegna ogni incarico:** coordinatore uscieri, ingresso, auditorium, parcheggio = prima, durante e dopo (il **secondo** posto dell'auditorium è libero dopo);
+  letteratura e territori = prima e dopo; mixer e PC = prima e durante; podio e microfoni = durante; coordinatore pulizie = dopo. Due incarichi insieme solo se non si sovrappongono
+  (quindi mixer e PC mai con letteratura o territori). «Da rivedere» è diviso per tipo di conflitto.
+- **Mai lo stesso ruolo alle due adunanze della settimana** (peso `RIPETE`), tranne il coordinatore uscieri: si ripete solo se non c'è nessun altro, con l'avviso.
+- La proposta prova più combinazioni per circa 5 secondi e tiene la migliore (`migliore`).
 - Un incarico da fermo + uno di audio/video al massimo per adunanza; stesso coordinatore uscieri per tutta la settimana
   (deve essere un nominato); niente stesso posto due settimane di fila; equità con lo storico dei tre mesi precedenti (la differenza si recupera un po' alla volta, non tutta in un mese).
 - Assenze anche come periodo "dal… al…", con calcolo automatico delle adunanze saltate.
@@ -140,7 +145,7 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   altri turni (contano nel totale del mese e nello storico); di preferenza di un gruppo di turno. Si vedono e si cambiano nella scheda Turni, ma si salvano
   solo nel Programma pulizie (`pu_coordinatori`, `cambioPulizia`): una sola fonte. Niente proposta con «Tutta la congregazione», senza gruppi o con un nome scritto a mano.
 - **Chi pulisce va all'audio/video:** chi è di un gruppo di turno (`ctx().diTurno`) non fa di preferenza uscieri, letteratura e territori, che durano dopo
-  l'adunanza. È una preferenza forte (`pesoPulizie`), non un divieto (con due gruppi resterebbero posti vuoti): se non c'è altri il posto si copre e compare in cima a «Da rivedere».
+  l'adunanza (tranne il secondo posto dell'auditorium). È una preferenza forte (`pesoPulizie`), non un divieto (con due gruppi resterebbero posti vuoti): se non c'è altri il posto si copre e compare in cima a «Da rivedere».
 - **Agosto:** pulisce «Tutta la congregazione» (scritto in `g`, niente `g2`, coordinatori o referenti): fuori dalla turnazione e dall'equità.
   Conta la data dell'adunanza infrasettimanale (la settimana del 30 agosto 2027 ha le adunanze a settembre: gruppi normali).
 - La turnazione pubblicata porta con sé le pulizie di quel momento (`repartiDaPubblicare_`), anche se il Programma pulizie non è pubblicato.
