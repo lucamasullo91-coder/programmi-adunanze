@@ -122,7 +122,7 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   - Preghiere, lettura biblica ed Efficaci nel ministero **non** escludono. Letteratura, territori e pulizie restano possibili.
 - Le parti si leggono dai programmi adunanze, non si segnano a mano.
 - Un incarico da fermo + uno di audio/video al massimo per adunanza; stesso coordinatore uscieri per tutta la settimana
-  (deve essere un nominato); niente stesso posto due settimane di fila; equità con lo storico dei mesi precedenti.
+  (deve essere un nominato); niente stesso posto due settimane di fila; equità con lo storico dei tre mesi precedenti (la differenza si recupera un po' alla volta, non tutta in un mese).
 - Assenze anche come periodo "dal… al…", con calcolo automatico delle adunanze saltate.
 - Calendario: richiesta disponibilità il 10, promemoria il 17, scadenza il 20, proposta il 21, foglio entro il 25.
 
@@ -135,12 +135,14 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   sono coperti a rotazione dai coordinatori del reparto Pulizie.
 - **Crea la turnazione** (`motore-pulizie.js`, salva con `pu_applica`): gruppi tutti con tutti (un abbinamento si ripete solo quando sono finiti gli altri),
   a giri (nessuno torna finché non hanno pulito tutti), mai due settimane di fila; il primo giro segue l'ordine dell'elenco (di partenza quello del calendario); nomi e numero dei gruppi si scrivono nel pannello (possono non essere ancora in anagrafica).
-  Coordinatori: prima l'equità, poi la preferenza per i gruppi di turno, saltando gli assenti. Prima l'anteprima, poi «Applica».
-- Due passi separati: **1 · Gruppi** (tutto l'anno) e **2 · Coordinatori**, un **bimestre** della guida alla volta (gennaio–febbraio, marzo–aprile…), secondo le
-  disponibilità; il pannello dice se il sondaggio di quei mesi è stato mandato e chi non ha risposto (`risposte`, da `rispostePul_`; chi non ha risposto conta come disponibile).
+  Prima l'anteprima, poi «Applica». Il Programma pulizie propone **solo i gruppi**: i coordinatori che ci sono restano.
+- **Coordinatori:** li propone la **Turnazione reparti** («Proponi tutto», `M.postoPulizie`), uno per adunanza, con sondaggio, assenze ed equità di tutti gli
+  altri turni (contano nel totale del mese e nello storico); di preferenza di un gruppo di turno. Si vedono e si cambiano nella scheda Turni, ma si salvano
+  solo nel Programma pulizie (`pu_coordinatori`, `cambioPulizia`): una sola fonte. Niente proposta con «Tutta la congregazione», senza gruppi o con un nome scritto a mano.
+- **Chi pulisce va all'audio/video:** chi è di un gruppo di turno (`ctx().diTurno`) non fa di preferenza uscieri, letteratura e territori, che durano dopo
+  l'adunanza. È una preferenza forte (`pesoPulizie`), non un divieto (con due gruppi resterebbero posti vuoti): se non c'è altri il posto si copre e compare in cima a «Da rivedere».
 - **Agosto:** pulisce «Tutta la congregazione» (scritto in `g`, niente `g2`, coordinatori o referenti): fuori dalla turnazione e dall'equità.
   Conta la data dell'adunanza infrasettimanale (la settimana del 30 agosto 2027 ha le adunanze a settembre: gruppi normali).
-- Nella proposta dei reparti chi coordina le pulizie a una sola adunanza è impegnato solo a quella (`ctx().impegni`, conta per le sovrapposizioni e non per l'equità).
 - La turnazione pubblicata porta con sé le pulizie di quel momento (`repartiDaPubblicare_`), anche se il Programma pulizie non è pubblicato.
 - Se chi è in servizio alle pulizie risulta assente a quell'adunanza, compare sempre un avviso.
 - I gruppi vengono dall'anagrafica; da gennaio 2027 possono cambiare.

@@ -87,6 +87,21 @@
         return a.dal <= n && a.al >= t
     }
 
+    /* Pulizie dopo l'adunanza (due gruppi per volta). ctx.diTurno(persona, settimana) dice se il suo gruppo pulisce.
+     * Chi pulisce va di preferenza all'audio/video, che finisce con l'adunanza: uscieri, letteratura e territori agli altri gruppi.
+     * E' un peso forte e non un divieto: se non c'e' nessun altro il posto si copre lo stesso e la pagina lo segnala.
+     * Il coordinatore delle pulizie, al contrario, e' preferibile che sia di un gruppo di turno. */
+    function dopoAdunanza(ctx, inc) {
+        let k = ctx.classi?.get(inc);
+        return k === "ALTRO" || k === "FERMO"
+    }
+
+    function pesoPulizie(ctx, persona, settimana, inc) {
+        if (!ctx.diTurno) return 0;
+        if (ctx.classi?.get(inc) === "PULIZIE") return ctx.diTurno(persona, settimana) ? 0 : 8;
+        return dopoAdunanza(ctx, inc) && ctx.diTurno(persona, settimana) ? 40 : 0
+    }
+
     function Ut(a, t, n, i, e, l) {
         let u = [],
             o = i.adunanze.filter(S => S.settimana_id === n.id),
@@ -98,6 +113,7 @@
                 m = !!S && (Do[S] & (Ks | Oo)) === 0;
             _.some(cz) ? u.push("assente") : m || u.push("arriva tardi")
         }
+        t && s && i.senzaPulizie?.has(t.id) && i.classi?.get(s) === "PULIZIE" && u.push("pulizie fuori turnazione");
         t && i.disponibilita.some(S => S.persona_id === a && S.adunanza_id === t.id && S.stato === "NO") && u.push("non disponibile");
         // impegni: pulizie decise per una sola adunanza (coordinatore del mercoledì e della domenica diversi); contano solo per le sovrapposizioni, non nell'equità
         let r = l ?? e?.incarico_id,
@@ -316,7 +332,7 @@
                         Ai = d.get(w),
                         ql = z(h.posto.incarico.id),
                         N = h.a ? (A(w, ql) + 1 - (Ai?.perGruppo.get(ql) ?? 0)) * 6 + (C(w) + 1 - (Ai?.totale ?? 0)) * 4 : p(w, h.posto.incarico.id) * 10 + r(w) / it * 6;
-                    if (N += T(w) * .01 + o() * 1.2, !h.a && n.pulizie?.coordinatori.has(h.posto.incarico.id) && Ps(n.pulizie, w, h.s.id) && (N -= 8), a.evita?.some(Z => Z.persona_id === w && Z.settimana_id === h.s.id && Z.incarico_id === h.posto.incarico.id && Z.posizione === h.posto.posizione && Z.adunanza_id === (h.a?.id ?? null)) && (N += 3), h.a) {
+                    if (N += T(w) * .01 + o() * 1.2 + (h.a ? pesoPulizie(n, w, h.s.id, h.posto.incarico.id) : 0), !h.a && n.pulizie?.coordinatori.has(h.posto.incarico.id) && Ps(n.pulizie, w, h.s.id) && (N -= 8), a.evita?.some(Z => Z.persona_id === w && Z.settimana_id === h.s.id && Z.incarico_id === h.posto.incarico.id && Z.posizione === h.posto.posizione && Z.adunanza_id === (h.a?.id ?? null)) && (N += 3), h.a) {
                         let Z = m.has(h.posto.incarico.id);
                         for (let Q of P(h.a)) G(w, Q.id) && !(Z && Q.settimana_id === h.s.id) && (N += 4);
                         let na = M ? U.find(Q => Q.settimana_id === M.id && Q.tipo === h.a.tipo) : void 0;
@@ -438,6 +454,7 @@
                     for (let Y of D.values()) Y > 1 && (O += 3 * (Y - 1));
                 if (n.pulizie)
                     for (let D of v) !D.adunanza_id && n.pulizie.coordinatori.has(D.incarico_id) && !Ps(n.pulizie, D.persona_id, D.settimana_id) && (O += 8);
+                for (let D of v) D.adunanza_id && (O += pesoPulizie(n, D.persona_id, D.settimana_id, D.incarico_id));
                 for (let D of v) P.has(`${D.settimana_id}|${D.adunanza_id}|${D.incarico_id}|${D.posizione}|${D.persona_id}`) && (O += 2);
                 return O
             },
@@ -687,6 +704,8 @@ var vn = [Rt("USC_COORD", "USCIERI", "COORDINATORE", "Coordinatore", 1, 1), Rt("
 var Hl = Bm(wl, vn);
 G.MotoreReparti = {
   reparti: wl, incarichi: vn, posti: Hl, postiProposta: Hl.filter(function (a) { return a.reparto.codice !== 'PULIZIE'; }),
+  // il coordinatore delle pulizie si propone adunanza per adunanza, con la stessa equità degli altri turni
+  postoPulizie: Object.assign({}, Hl.find(function (a) { return a.incarico.id === 'PUL_COORD'; }), { livello: 'ADUNANZA' }), dopo: dopoAdunanza,
   classi: wm(wl, vn), eccezioni: qm(wl, vn), ritardo: Js,
   proponi: Xm, revisione: jm, problemi: Ym, candidati: Si, ostacoli: Ut, etichetta: $s,
 };
