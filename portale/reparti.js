@@ -510,10 +510,13 @@
     };
     const fill = (n) => Array.from({ length: Math.max(0, n) }, () => '<tr class="fill"><td class="k"></td><td class="v"></td></tr>').join('');
     const usc = righe(['USCIERI']), av = righe(['AUDIO_VIDEO']), g = R.st.gruppi[w.id];
-    const pul = [['c', 'Coordinatore'], ['r', 'Referente']].map(([r, et]) => { const x = pulizieA(w, a, r); if (r === 'r' && gruppiDi(g).length > 1) return '<tr class="fill"><td class="k"></td><td class="v"></td></tr>'; return '<tr><td class="k">' + et + '</td><td class="v">' + mk(x.id) + '</td></tr>'; }).join('');
+    // Due gruppi insieme (o tutta la congregazione): il referente non c'è, quindi una riga con i gruppi e sotto il coordinatore. Un gruppo solo: etichetta accanto al titolo, coordinatore e referente
+    const tutta = tuttaCong(w.id), insieme = gruppiDi(g).length > 1 || tutta, rigaP = (k, v) => '<tr><td class="k">' + k + '</td><td class="v">' + v + '</td></tr>';
+    const pul = insieme ? '<tr><td class="v gr" colspan="2"><div><span>Gruppi</span>' + esc(g.toUpperCase()) + '</div></td></tr>' + (tutta ? fill(1) : rigaP('Coordinatore', mk(pulizieA(w, a, 'c').id)))
+      : rigaP('Coordinatore', mk(pulizieA(w, a, 'c').id)) + rigaP('Referente', mk(pulizieA(w, a, 'r').id));
     return '<div class="pgm-card ' + (a.tipo === 'INFRA' ? 'inf' : 'fs') + '"><div class="band"><div><small>' + (a.tipo === 'INFRA' ? 'Adunanza infrasettimanale' : 'Adunanza del fine settimana') + '</small><b>' + lungo(a.data) + '</b></div></div>' +
       '<div class="cols"><div><h3>Uscieri</h3><table><tbody>' + usc.join('') + fill(av.length - usc.length) + '</tbody></table><h3 class="lt">Letteratura e territori</h3><table><tbody>' + righe(['LETTERATURA', 'TERRITORI']).join('') + '</tbody></table></div>' +
-      '<div><h3>Audio/Video</h3><table><tbody>' + av.join('') + fill(usc.length - av.length) + '</tbody></table><h3 class="pul"><span>Pulizie</span>' + (g ? '<em class="gtag">' + (gruppiDi(g).length > 1 ? '' : 'Gruppo ') + esc(g) + '</em>' : '') + '</h3><table><tbody>' + pul + '</tbody></table></div></div></div>';
+      '<div><h3>Audio/Video</h3><table><tbody>' + av.join('') + fill(usc.length - av.length) + '</tbody></table><h3 class="pul"><span>Pulizie</span>' + (g && !insieme ? '<em class="gtag">Gruppo ' + esc(g) + '</em>' : '') + '</h3><table><tbody>' + pul + '</tbody></table></div></div></div>';
   }
   /* Pulizia generale: cosa (titolo con la scopa), quando e gruppo grandi alla pari, sotto coordinatore e referente. */
   const SCOPA = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 3.5 13 11"/><path d="M10.2 9.2 15.4 12.8 13.6 15.3 8.4 11.7Z" fill="#fff"/><path d="M8.4 11.7 5 18.2c-.3.6.1 1.3.8 1.3h6.1c.4 0 .8-.2 1-.6l.7-3.6"/><path d="M8.6 19.4l1.6-4M11.2 19.4l1-3.2"/></svg>';
