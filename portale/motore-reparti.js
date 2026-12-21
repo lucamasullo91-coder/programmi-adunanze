@@ -99,8 +99,9 @@
             _.some(cz) ? u.push("assente") : m || u.push("arriva tardi")
         }
         t && i.disponibilita.some(S => S.persona_id === a && S.adunanza_id === t.id && S.stato === "NO") && u.push("non disponibile");
-        let v = i.turni.filter(S => S !== e && S.persona_id === a && S.settimana_id === n.id),
-            r = l ?? e?.incarico_id;
+        // impegni: pulizie decise per una sola adunanza (coordinatore del mercoledì e della domenica diversi); contano solo per le sovrapposizioni, non nell'equità
+        let r = l ?? e?.incarico_id,
+            v = (r && i.impegni ? i.turni.concat(i.impegni) : i.turni).filter(S => S !== e && S.persona_id === a && S.settimana_id === n.id);
         if (t && sz(r ? i.classi?.get(r) : void 0) && i.parti.some(S => S.adunanza_id === t.id && (S.assegnata_id === a || S.effettiva_id === a)) && u.push("ha una parte"), r && i.pulizie?.referenti.has(r) && !Ps(i.pulizie, a, n.id) && u.push("non \xE8 del gruppo di turno alle pulizie"), !i.classi || !r) return v.filter(m => t ? m.adunanza_id === t.id : m.adunanza_id === null).length && u.push(t ? "gi\xE0 in turno a questa adunanza" : "gi\xE0 in turno questa settimana"), u;
         let p = S => i.classi.get(S) ?? "ALTRO",
             T = v.filter(S => S.adunanza_id === null);

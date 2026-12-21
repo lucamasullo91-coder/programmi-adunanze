@@ -50,7 +50,15 @@
       if (x && st.assenze[k]) ind.push({ persona_id: p, dal: x.data, al: x.data, tipo: st.assenze[k] === 'T' ? M.ritardo : null });
     });
     (st.periodi || []).forEach((x) => ind.push({ persona_id: x.persona_id, dal: x.dal, al: x.al || x.dal, tipo: x.tipo === 'T' ? M.ritardo : null }));
-    return { adunanze: ad, turni: turni || st.turni, indisponibilita: ind, disponibilita: [], parti: R.d.parti, classi: M.classi, eccezioni: M.eccezioni };
+    // Pulizie diverse per adunanza: chi è di turno solo il mercoledì è impegnato solo il mercoledì
+    const impegni = [], divise = new Set();
+    R.d.settimane.forEach((w) => [['c', 'PUL_COORD'], ['r', 'PUL_REF']].forEach(([r, inc]) => {
+      const qui = ad.filter((a) => a.settimana_id === w.id);
+      if (!qui.some((a) => ((st.pulizieCambi || {})[a.id] || {})[r])) return;
+      divise.add(w.id + '|' + inc);
+      qui.forEach((a) => { const x = pulizieA(w, a, r); if (x.id && !a.nessuna) impegni.push({ settimana_id: w.id, adunanza_id: a.id, incarico_id: inc, posizione: 1, persona_id: x.id }); });
+    }));
+    return { adunanze: ad, turni: (turni || st.turni).filter((t) => t.adunanza_id || !divise.has(t.settimana_id + '|' + t.incarico_id)), impegni: impegni, indisponibilita: ind, disponibilita: [], parti: R.d.parti, classi: M.classi, eccezioni: M.eccezioni };
   }
   const adunanzeAttive = () => ctx().adunanze;
 
@@ -145,6 +153,8 @@
    * lo riportiamo sempre a null, così tutte le schede li trovano. */
   const ugualeAd = (x, y) => (x || null) === (y || null);
   const sistemaTurni = (st) => { st.turni = (st.turni || []).map((t) => Object.assign({}, t, { adunanza_id: t.adunanza_id || null, posizione: Number(t.posizione) || 1 })); return st; };
+  const gruppiDi = (t) => String(t || '').split(' + ').filter(Boolean);
+  const etGruppi = (t) => (gruppiDi(t).length > 1 ? 'gruppi ' : 'gruppo ') + esc(t);
   /* Pulizie a una certa adunanza: il cambio deciso per quell'adunanza (Programma pulizie), altrimenti quello della settimana. */
   function pulizieA(w, a, ruolo) {
     const cb = ((R.st.pulizieCambi || {})[a.id] || {})[ruolo];
@@ -167,7 +177,7 @@
         const x = pulizieA(w, a, r);
         if (x.id && ['A', 'S'].indexOf(statoCella(x.id, a)) >= 0) (via[x.id] = via[x.id] || []).push(corto(a.data));
       });
-      Object.keys(via).forEach((id) => testi.push({ testo: nomeIntero(id) + ', ' + ruolo + ' delle pulizie, è assente ' + via[id].join(' e ') + ': cambialo nella scheda Pulizie («Cambia per una sola adunanza») o nel Programma pulizie', settimana_id: w.id }));
+      Object.keys(via).forEach((id) => testi.push({ testo: nomeIntero(id) + ', ' + ruolo + ' delle pulizie, è assente ' + via[id].join(' e ') + ': cambialo nella scheda Pulizie («Cambia…») o nel Programma pulizie', settimana_id: w.id }));
     }));
     (R.st.pulizieAMano || []).forEach((x) => testi.push({ testo: 'Pulizie: il ' + x.ruolo + ' «' + x.nome + '» è scritto a mano, non è scelto dall\'elenco, quindi non entra nella turnazione', settimana_id: x.settimana_id }));
     const vuoti = [];
@@ -181,7 +191,7 @@
   }
   function vistaTurni() {
     const c = ctx(), rv = revisione(), n = conteggi();
-    let h = '<p class="rp-aiuto"><b>Proponi</b> compone la turnazione con le regole di sempre: abilitazioni dell\'anagrafica, assenze (sondaggio e quelle che segni tu), chi ha una parte che impegna (letta dai programmi), un incarico da fermo + uno di audio/video, stesso coordinatore uscieri per la settimana, niente stesso posto due settimane di fila, equità con ottobre e novembre. Le pulizie le scegli tu nella scheda Pulizie e la proposta le rispetta.</p>';
+    let h = '<p class="rp-aiuto"><b>Proponi</b> compone la turnazione con le regole di sempre: abilitazioni dell\'anagrafica, assenze (sondaggio e quelle che segni tu), chi ha una parte che impegna (letta dai programmi), un incarico da fermo + uno di audio/video, stesso coordinatore uscieri per la settimana, niente stesso posto due settimane di fila, equità con ottobre e novembre. Le pulizie si decidono nel Programma pulizie e la proposta le rispetta.</p>';
     h += '<div class="rp-bar"><button class="btn" data-rp="proponi" data-v="tutto">Proponi tutto</button><button class="btn soft" data-rp="proponi" data-v="vuoti">Completa i posti vuoti</button>' +
       '<button class="btn soft" data-rp="proponi" data-v="altra">Un\'altra proposta</button><button class="btn soft" data-rp="svuota">Svuota</button></div>';
     if (R.d.partiErrore) h += '<p class="nota" style="color:#B3261E">' + esc(R.d.partiErrore) + ' Le parti non sono considerate.</p>';
@@ -197,7 +207,7 @@
     R.d.settimane.forEach((w, i) => {
       const ads = c.adunanze.filter((a) => a.settimana_id === w.id).sort((a, b) => a.data.localeCompare(b.data));
       const ev = R.d.eventi[w.id];
-      h += '<section class="rp-wk"><h3><b>' + (i + 1) + 'ª settimana</b><span>' + intervallo(w.lunedi) + '</span>' + (R.st.gruppi[w.id] ? '<em>Pulizie: gruppo ' + esc(R.st.gruppi[w.id]) + '</em>' : '') + (ev ? '<em style="color:#521F46">' + esc(ev.tipo) + '</em>' : '') + '</h3><div class="rp-ads">';
+      h += '<section class="rp-wk"><h3><b>' + (i + 1) + 'ª settimana</b><span>' + intervallo(w.lunedi) + '</span>' + (R.st.gruppi[w.id] ? '<em>Pulizie: ' + etGruppi(R.st.gruppi[w.id]) + '</em>' : '') + (ev ? '<em style="color:#521F46">' + esc(ev.tipo) + '</em>' : '') + '</h3><div class="rp-ads">';
       ads.forEach((a) => {
         const cl = a.tipo === 'INFRA' ? 'inf' : 'fs';
         const bc = (R.d.colori || {})[a.tipo === 'INFRA' ? 'infra' : 'fine'];
@@ -306,46 +316,55 @@
       // Le pulizie si compilano nel Programma pulizie: qui si vedono soltanto
       const nm = (id) => (id ? esc(sigla(id)) : '<span style="color:var(--muted)">—</span>');
       let h = '<div class="rp-bar"><button class="btn" data-mod="pulizie" style="background:#A86F00;border-color:#A86F00">Apri il Programma pulizie</button></div>' +
-        '<p class="rp-aiuto">Gruppo, coordinatore, referente e pulizia generale si scrivono nel <b>Programma pulizie</b> (anno teocratico): qui li vedi, e la proposta dei turni ne tiene conto.</p><div class="rp-pul">';
+        '<p class="rp-aiuto">Gruppi, coordinatori e pulizia generale si scrivono nel <b>Programma pulizie</b> (anno teocratico): qui li vedi, e la proposta dei turni ne tiene conto.</p><div class="rp-pul">';
       R.d.settimane.forEach((w, i) => {
-        const co = turno(w.id, 'PUL_COORD', 1, null), re = turno(w.id, 'PUL_REF', 1, null), gen = R.st.generali[w.id] || {};
+        const gen = R.st.generali[w.id] || {}, due = gruppiDi(R.st.gruppi[w.id]).length > 1;
         h += '<div class="w"><h4>' + (i + 1) + 'ª settimana · ' + intervallo(w.lunedi) + '</h4><div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px">' +
-          '<span>Gruppo</span><b>' + esc(R.st.gruppi[w.id] || '—') + '</b><span>Coordinatore</span><b>' + nm(co && co.persona_id) + '</b><span>Referente</span><b>' + nm(re && re.persona_id) + '</b>' +
+          '<span>' + (due ? 'Gruppi' : 'Gruppo') + '</span><b>' + esc(R.st.gruppi[w.id] || '—') + '</b>' + righePul(w, nm) +
           (gen.attiva ? '<span style="color:#235C90">Pulizia generale</span><b style="color:#235C90">' + esc([gen.gruppo, gen.data ? corto(gen.data) : ''].filter(Boolean).join(' · ')) + '</b><span>Coord. / ref.</span><b>' + nm(gen.coord) + ' · ' + nm(gen.ref) + '</b>' : '') + '</div>' +
           cambiPulizie(w) + '</div>';
       });
       return h + '</div>' + vistaEventi();
     }
   }
+  /** Coordinatore e referente: una riga se sono gli stessi alle due adunanze, altrimenti una per adunanza. */
+  function righePul(w, nm) {
+    const ads = adunanzeAttive().filter((a) => a.settimana_id === w.id && !a.nessuna).sort((a, b) => a.data.localeCompare(b.data));
+    return [['c', 'Coordinatore'], ['r', 'Referente']].filter(([r]) => r === 'c' || gruppiDi(R.st.gruppi[w.id]).length < 2).map(([r, et]) => {
+      const ids = ads.map((a) => pulizieA(w, a, r).id);
+      if (ids.every((x) => x === ids[0])) return '<span>' + et + '</span><b>' + nm(ids[0]) + '</b>';
+      return ads.map((a, i) => '<span>' + et + ' ' + corto(a.data).toLowerCase() + '</span><b>' + nm(ids[i]) + '</b>').join('');
+    }).join('');
+  }
   /* Cambio di coordinatore o referente per una sola adunanza: si salva nel Programma pulizie.
    * Coordinatore: prima gli abilitati del gruppo di turno, poi gli altri abilitati, poi gli altri fratelli.
-   * Referente: solo il gruppo di turno (se non c'è nessuno, resta vuoto). Chi è assente a quell'adunanza non compare. */
+   * Referente: solo i gruppi di turno (se non c'è nessuno, resta vuoto). Chi è assente a quell'adunanza non compare. */
   function cambiPulizie(w) {
     const ads = adunanzeAttive().filter((a) => a.settimana_id === w.id && !a.nessuna).sort((a, b) => a.data.localeCompare(b.data));
     if (!ads.length || !R.d.fratelliPulizie) return '';
-    const gr = String(R.st.gruppi[w.id] || '').toLowerCase(), F = R.d.fratelliPulizie;
+    const gr = gruppiDi(R.st.gruppi[w.id]).map((x) => x.toLowerCase()), F = R.d.fratelliPulizie;
     const nome = (p) => esc(p.cognome + ' ' + p.nome);
     const via = (p, a) => ['A', 'S'].indexOf(statoCella(p.id, a)) >= 0;
     const opz = (lista, v) => lista.map((p) => '<option value="' + p.id + '"' + (p.id === v ? ' selected' : '') + '>' + nome(p) + '</option>').join('');
     const sel = (a, ruolo) => {
-      const cb = ((R.st.pulizieCambi || {})[a.id] || {})[ruolo] || '';
+      const cb = pulizieA(w, a, ruolo).id;
       const campo = ruolo + (a.tipo === 'INFRA' ? 'I' : 'F');
       const liberi = F.filter((p) => !via(p, a) || p.id === cb);
-      const del = (p) => String(p.gruppo).toLowerCase() === gr;
-      let o = '<option value="">come la settimana</option>';
+      const del = (p) => gr.indexOf(String(p.gruppo).toLowerCase()) >= 0;
+      let o = '<option value="">—</option>';
       if (ruolo === 'c') {
         const g1 = liberi.filter((p) => p.coord && del(p)), g2 = liberi.filter((p) => p.coord && !del(p)), g3 = liberi.filter((p) => !p.coord);
-        o += (g1.length ? '<optgroup label="Abilitati del gruppo ' + esc(R.st.gruppi[w.id] || '') + '">' + opz(g1, cb) + '</optgroup>' : '') +
+        o += (g1.length ? '<optgroup label="Abilitati di turno · ' + esc(R.st.gruppi[w.id] || '') + '">' + opz(g1, cb) + '</optgroup>' : '') +
           (g2.length ? '<optgroup label="Altri abilitati">' + opz(g2, cb) + '</optgroup>' : '') + (g3.length ? '<optgroup label="Altri fratelli">' + opz(g3, cb) + '</optgroup>' : '');
       } else {
         const g = liberi.filter(del);
-        o += g.length ? '<optgroup label="Gruppo ' + esc(R.st.gruppi[w.id] || '') + '">' + opz(g.filter((p) => p.ref).concat(g.filter((p) => !p.ref)), cb) + '</optgroup>' : '';
+        o += g.length ? '<optgroup label="Di turno · ' + esc(R.st.gruppi[w.id] || '') + '">' + opz(g.filter((p) => p.ref).concat(g.filter((p) => !p.ref)), cb) + '</optgroup>' : '';
       }
       return '<select data-rp="pulCambio" data-s="' + w.id + '" data-v="' + campo + '"' + (R.d.puoPulizie === false ? ' disabled' : '') + '>' + o + '</select>';
     };
-    return '<details style="margin-top:8px"' + (ads.some((a) => (R.st.pulizieCambi || {})[a.id]) ? ' open' : '') + '><summary style="font-size:12.5px;cursor:pointer;color:#A86F00;font-weight:600">Cambia per una sola adunanza</summary>' +
+    return '<details style="margin-top:8px"' + (ads.some((a) => (R.st.pulizieCambi || {})[a.id]) ? ' open' : '') + '><summary style="font-size:12.5px;cursor:pointer;color:#A86F00;font-weight:600">' + (gr.length > 1 ? 'Cambia il coordinatore di un\'adunanza' : 'Cambia coordinatore o referente di un\'adunanza') + '</summary>' +
       ads.map((a) => '<div style="display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:12.5px;margin-top:6px"><b style="grid-column:1/-1;color:' + (a.tipo === 'INFRA' ? '#A8432B' : '#521F46') + '">' + corto(a.data) + '</b>' +
-        '<span>Coordinatore</span>' + sel(a, 'c') + '<span>Referente</span>' + sel(a, 'r') + '</div>').join('') + '</details>';
+        '<span>Coordinatore</span>' + sel(a, 'c') + (gr.length > 1 ? '' : '<span>Referente</span>' + sel(a, 'r')) + '</div>').join('') + '</details>';
   }
   function vistaEventi() {
     let h = '<h3 class="t">Settimane con un evento</h3><p class="rp-aiuto">Assemblee, congressi e Commemorazione arrivano dai <b>Programmi adunanze</b> (con la foto del programma): si modificano solo lì e qui si aggiornano da soli.</p><div class="rp-pul">';
@@ -443,17 +462,17 @@
     };
     const fill = (n) => Array.from({ length: Math.max(0, n) }, () => '<tr class="fill"><td class="k"></td><td class="v"></td></tr>').join('');
     const usc = righe(['USCIERI']), av = righe(['AUDIO_VIDEO']), g = R.st.gruppi[w.id];
-    const pul = [['c', 'Coordinatore'], ['r', 'Referente']].map(([r, et]) => { const x = pulizieA(w, a, r); return '<tr><td class="k">' + et + '</td><td class="v"' + (x.cambio ? ' style="font-style:italic"' : '') + '>' + mk(x.id) + '</td></tr>'; }).join('');
+    const pul = [['c', 'Coordinatore'], ['r', 'Referente']].map(([r, et]) => { const x = pulizieA(w, a, r); if (r === 'r' && gruppiDi(g).length > 1) return '<tr class="fill"><td class="k"></td><td class="v"></td></tr>'; return '<tr><td class="k">' + et + '</td><td class="v">' + mk(x.id) + '</td></tr>'; }).join('');
     return '<div class="pgm-card ' + (a.tipo === 'INFRA' ? 'inf' : 'fs') + '"><div class="band"><div><small>' + (a.tipo === 'INFRA' ? 'Adunanza infrasettimanale' : 'Adunanza del fine settimana') + '</small><b>' + lungo(a.data) + '</b></div></div>' +
       '<div class="cols"><div><h3>Uscieri</h3><table><tbody>' + usc.join('') + fill(av.length - usc.length) + '</tbody></table><h3 class="lt">Letteratura e territori</h3><table><tbody>' + righe(['LETTERATURA', 'TERRITORI']).join('') + '</tbody></table></div>' +
-      '<div><h3>Audio/Video</h3><table><tbody>' + av.join('') + fill(usc.length - av.length) + '</tbody></table><h3 class="pul"><span>Pulizie</span>' + (g ? '<em class="gtag">Gruppo ' + esc(g) + '</em>' : '') + '</h3><table><tbody>' + pul + '</tbody></table></div></div></div>';
+      '<div><h3>Audio/Video</h3><table><tbody>' + av.join('') + fill(usc.length - av.length) + '</tbody></table><h3 class="pul"><span>Pulizie</span>' + (g ? '<em class="gtag">' + (gruppiDi(g).length > 1 ? '' : 'Gruppo ') + esc(g) + '</em>' : '') + '</h3><table><tbody>' + pul + '</tbody></table></div></div></div>';
   }
   /* Pulizia generale: cosa (titolo con la scopa), quando e gruppo grandi alla pari, sotto coordinatore e referente. */
   const SCOPA = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 3.5 13 11"/><path d="M10.2 9.2 15.4 12.8 13.6 15.3 8.4 11.7Z" fill="#fff"/><path d="M8.4 11.7 5 18.2c-.3.6.1 1.3.8 1.3h6.1c.4 0 .8-.2 1-.6l.7-3.6"/><path d="M8.6 19.4l1.6-4M11.2 19.4l1-3.2"/></svg>';
   function boxGenerale(g) {
     return '<div class="pg3"><div class="tt"><span class="ico">' + SCOPA + '</span><b>Pulizia generale</b></div>' +
       '<div class="due"><div class="dt"><small>Quando</small><strong>' + (g.data ? lungo(g.data) : 'Da definire') + '</strong></div><div><small>Gruppo</small><strong>' + esc(g.gruppo || '—') + '</strong></div></div>' +
-      '<div class="ft"><span>Coordinatore <b>' + esc(sigla(g.coord) || '—') + '</b></span><span>Referente <b>' + esc(sigla(g.ref) || '—') + '</b></span></div></div>';
+      '<div class="ft"><span>Coordinatore <b>' + esc(sigla(g.coord) || '—') + '</b></span>' + (g.ref ? '<span>Referente <b>' + esc(sigla(g.ref)) + '</b></span>' : '') + '</div></div>';
   }
   function lato(chi, gen, ads) {
     const nomeInc = (inc) => { const x = M.incarichi.find((r) => r.id === inc), rep = M.reparti.find((r) => r.id === x.reparto_id); return rep.codice === 'LETTERATURA' || rep.codice === 'TERRITORI' ? rep.nome : x.nome.replace('Addetto ', ''); };
@@ -569,10 +588,13 @@
     if (!u) return;
     if (u.dataset.rp === 'pulCambio') {
       const sid = u.dataset.s, campo = u.dataset.v, val = u.value, adId = sid + (campo.charAt(1) === 'I' ? '-INFRA' : '-FINE');
-      const cb = R.st.pulizieCambi = R.st.pulizieCambi || {};
-      const x = cb[adId] = Object.assign({ c: '', r: '' }, cb[adId]);
-      x[campo.charAt(0)] = val;
-      if (!x.c && !x.r) delete cb[adId];
+      const cb = R.st.pulizieCambi = R.st.pulizieCambi || {}, ru = campo.charAt(0), inc = ru === 'c' ? 'PUL_COORD' : 'PUL_REF';
+      // come sul server: stessa persona alle due adunanze = turno della settimana, persone diverse = una per adunanza
+      const suf = ['-INFRA', '-FINE'], ora = suf.map((y) => (sid + y === adId ? val : pulizieA({ id: sid }, { id: sid + y }, ru).id));
+      R.st.turni = R.st.turni.filter((t) => !(t.settimana_id === sid && t.incarico_id === inc));
+      const uguali = ora[0] === ora[1];
+      if (uguali && ora[0]) R.st.turni.push({ settimana_id: sid, adunanza_id: null, incarico_id: inc, posizione: 1, persona_id: ora[0] });
+      suf.forEach((y, i) => { const x = cb[sid + y] = Object.assign({ c: '', r: '' }, cb[sid + y]); x[ru] = uguali ? '' : ora[i]; if (!x.c && !x.r) delete cb[sid + y]; });
       R.rev = null; rd();
       P.srv('cambioPulizia', sid, campo, val).then(() => P.toast('Salvato nel Programma pulizie')).catch((err) => { P.toast(err.message, true); carica(R.mese); });
       return;
