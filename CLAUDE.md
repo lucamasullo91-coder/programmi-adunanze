@@ -261,6 +261,11 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 1. Modifica fatta e provata (sezione 5).
 2. Se è cambiato `src/`: `npm run build` e commit anche di `dist/app.js`.
 3. Commit con messaggio chiaro in italiano e push.
-4. Se è cambiato un file `.gs`: Luca lo incolla in Apps Script, poi **Esegui il deployment → Gestisci deployment → Modifica →
-   Versione: Nuova versione → Esegui il deployment**. Senza questo passaggio il link del portale continua a usare il codice vecchio.
+4. **Niente più copia e incolla: il ponte.** In Apps Script («PORTALE – IN USO», legato al Foglio «Congregazione – dati») c'è solo `portale/Ponte.gs`,
+   che scarica `portale/Codice.gs` dal ramo **stabile** entro 10 minuti e lo usa solo se l'impronta coincide con `portale/versione.txt`; altrimenti tiene
+   l'ultima versione buona (Proprietà dello script `PONTE_*`). A ogni cambio Luca riceve un avviso Telegram.
+   `npm run build` (o `node strumenti/ponte.mjs`) aggiorna `versione.txt` e `Ponte.gs`: **obbligatorio** dopo ogni modifica a `Codice.gs`.
+   Le funzioni nuove chiamate dalla pagina passano da `chiama`, senza toccare Apps Script. Il ponte va reinstallato (lo fa Claude dal browser, poi nuovo
+   deployment) solo se serve un attivatore nuovo, una voce di menu nuova o un servizio Google nuovo (da aggiungere anche a `permessi_`). Modificare `strumenti/ponte.base.gs`, mai `Ponte.gs`.
+   I passaggi su GitHub (unire in main, poi main → stabile) li fa Claude; Luca lavora dall'iPad.
 5. Scrivi a Luca in 3 righe: cosa è cambiato, cosa deve fare lui, cosa controllare.
