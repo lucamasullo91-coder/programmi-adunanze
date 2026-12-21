@@ -347,6 +347,8 @@
 .fa4 .pgm-card.inf .gtag{background: color-mix(in srgb, var(--rust) 13%, #fff); border-color: var(--rust); color: var(--rust);}
 .fa4 .pgm-card.fs .gtag{background: color-mix(in srgb, var(--plum) 12%, #fff); border-color: var(--plum); color: var(--plum);}
 .fa4 .pgm-card tr.fill td{border-bottom-color: transparent;}
+.fa4 .pgm-card td.gr div{display: flex; justify-content: space-between; gap: 6px;}
+.fa4 .pgm-card td.gr span{color: var(--slate); font-weight: 400; text-transform: none;}
 .fa4 .pgm-pages{display: flex; flex-direction: column; gap: 18px;}
 .fa4 .pgm-card .band > div:first-child{display: flex; align-items: baseline; gap: 8px; min-width: 0;}
 .fa4 .pgm-card .band > div:first-child small{white-space: nowrap;}
