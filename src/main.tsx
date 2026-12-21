@@ -87,7 +87,10 @@ function chiama<T>(fn: string, ...args: unknown[]): Promise<T> {
           withFailureHandler: (f: (e: Error) => void) => Record<string, (...a: unknown[]) => void>;
         };
       };
-      r.withSuccessHandler(res).withFailureHandler(rej)[fn]!(...args);
+      const s = r.withSuccessHandler(res).withFailureHandler(rej);
+      // functions born after the last bridge go through «chiama» (same rules: never the ones ending with _)
+      if (typeof s[fn] === "function") s[fn]!(...args);
+      else s.chiama!(fn, args);
     });
   const ls = () => JSON.parse(localStorage.getItem("pa-valori") ?? "{}") as Record<string, string>;
   if (fn === "stato")
