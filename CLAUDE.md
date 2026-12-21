@@ -266,6 +266,6 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
    l'ultima versione buona (Proprietà dello script `PONTE_*`). A ogni cambio Luca riceve un avviso Telegram.
    `npm run build` (o `node strumenti/ponte.mjs`) aggiorna `versione.txt` e `Ponte.gs`: **obbligatorio** dopo ogni modifica a `Codice.gs`.
    Le funzioni nuove chiamate dalla pagina passano da `chiama`, senza toccare Apps Script. Il ponte va reinstallato (lo fa Claude dal browser, poi nuovo
-   deployment) solo se serve un attivatore nuovo, una voce di menu nuova o un servizio Google nuovo (da aggiungere anche a `permessi_`). Modificare `strumenti/ponte.base.gs`, mai `Ponte.gs`.
+   deployment) solo se serve un attivatore nuovo, una voce di menu nuova o un servizio Google nuovo (da aggiungere anche a `scopiPonte_`). Modificare `strumenti/ponte.base.gs`, mai `Ponte.gs`.
    I passaggi su GitHub (unire in main, poi main → stabile) li fa Claude; Luca lavora dall'iPad.
 5. Scrivi a Luca in 3 righe: cosa è cambiato, cosa deve fare lui, cosa controllare.
