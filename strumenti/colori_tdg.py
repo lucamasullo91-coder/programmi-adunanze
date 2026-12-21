@@ -29,6 +29,10 @@ def applica(cartella):
                 if lun in cop: c["colore"] = cop[lun]; n += 1
                 for z in c["sezioni"]:
                     if z["titolo"] == "Studio Torre di Guardia" and lun in art: z["colore"] = art[lun]
+        # the month's weekend colour (roster sheet, bacheca, WhatsApp images) = the same cover colour; from 2027 on,
+        # so that the images already confirmed for December 2026 stay as they are
+        fs = [c["colore"] for s in d["settimane"] for c in s["carte"] if c["tipo"] == "FINE" and c.get("colore")]
+        if fs and os.path.basename(p) >= "2027": d["stile"]["colori"]["fine"] = max(fs, key=fs.count)
         json.dump(d, open(p, "w"), ensure_ascii=False, separators=(",", ":"))
         print(os.path.basename(p), n, "settimane colorate")
 if __name__ == "__main__":
