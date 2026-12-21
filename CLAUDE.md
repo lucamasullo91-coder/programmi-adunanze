@@ -122,8 +122,8 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   - Preghiere, lettura biblica ed Efficaci nel ministero **non** escludono. Letteratura, territori e pulizie restano possibili.
 - Le parti si leggono dai programmi adunanze, non si segnano a mano.
 - **Quando impegna ogni incarico:** coordinatore uscieri, ingresso, auditorium, parcheggio = prima, durante e dopo (il **secondo** posto dell'auditorium è libero dopo);
-  letteratura e territori = prima e dopo; mixer e PC = prima e durante; podio e microfoni = durante; coordinatore pulizie = dopo. Due incarichi insieme solo se non si sovrappongono
-  (quindi mixer e PC mai con letteratura o territori). «Da rivedere» è diviso per tipo di conflitto.
+  letteratura e territori = dopo (prima difficilmente ci si sta); mixer e PC = prima e durante; podio e microfoni = durante; coordinatore pulizie = dopo. Due incarichi insieme solo se non si sovrappongono
+  (letteratura e territori possono stare con podio, microfoni, mixer e PC; mai con gli uscieri). «Da rivedere» è diviso per tipo di conflitto.
 - **Mai lo stesso ruolo alle due adunanze della settimana** (peso `RIPETE`), tranne il coordinatore uscieri: si ripete solo se non c'è nessun altro, con l'avviso.
 - La proposta prova più combinazioni per circa 5 secondi e tiene la migliore (`migliore`).
 - Un incarico da fermo + uno di audio/video al massimo per adunanza; stesso coordinatore uscieri per tutta la settimana
