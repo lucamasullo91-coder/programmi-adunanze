@@ -3188,7 +3188,7 @@ function pulizie(k, anno) {
   const fratelli = persone_().filter((p) => p.sesso === 'Uomo').map((p) => ({ id: p.id, nome: p.n, cognome: p.cognome, gruppo: p.gruppo, coord: !!coord[p.id], ref: !!ref[p.id] }))
     .sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome, 'it'));
   return { anno: anno, oggi: oggi, settimane: lunediAnno_(anno).map((l) => ({ lunedi: l, al: piu_(l, 6), speciale: speciali[l] || null, ad: date[l] || {} })),
-    turnazione: true, imp: x.imp || null, righe: x.righe || {}, assenti: assentiSettimane_(cal, anno), gruppi: gruppiServizio_(), fratelli: fratelli, cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), luca: !!io.tutto };
+    turnazione: true, imp: x.imp || null, righe: x.righe || {}, assenti: assentiSettimane_(cal, anno), risposte: rispostePul_(cal, anno, coord), gruppi: gruppiServizio_(), fratelli: fratelli, cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), luca: !!io.tutto };
 }
 /** Per ogni settimana (lunedì) chi è assente a un'adunanza e in quali date: assenze segnate nella turnazione,
  * periodi «dal… al…» e risposte al sondaggio. Solo dal mese scorso a tre mesi avanti (gli altri non servono e costano). */
@@ -3202,6 +3202,17 @@ function assentiSettimane_(cal, anno) {
       const lun = id.slice(0, 10);
       Object.keys(x[id].chi).forEach((p) => { const s = out[lun] = out[lun] || {}; (s[p] = s[p] || []).push(x[id].data); });
     });
+  }
+  return out;
+}
+/** Programma pulizie: per ogni mese vicino se il sondaggio è stato mandato e quali coordinatori delle pulizie non hanno risposto. */
+function rispostePul_(cal, anno, coord) {
+  const out = {}, ora = oggi_().slice(0, 7), a = meseDopo_(ora, 3);
+  for (let m = 0; m < 12; m++) {
+    const mese = meseDopo_(anno + '-09', m);
+    if (mese < ora || mese > a) continue;
+    const rd = assentiMese_(cal, mese).rd, prev = Object.keys(rd.previsti);
+    out[mese] = { chiesto: prev.length > 0, mancano: prev.filter((id) => coord[id] && !rd.risposte[id]) };
   }
   return out;
 }

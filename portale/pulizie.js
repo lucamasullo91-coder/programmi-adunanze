@@ -117,7 +117,10 @@
   /** Come sul server: stessa persona alle due adunanze = campo della settimana, persone diverse = una per adunanza. */
   function metti(e, x, i, f) { delete e[x]; delete e[x + 'I']; delete e[x + 'F']; if (i && i === f) e[x] = i; else { if (i) e[x + 'I'] = i; if (f) e[x + 'F'] = f; } return e; }
   const giorno = (iso) => (iso ? GG[dow(iso)] + ' ' + +iso.slice(8) : '');
-  const saltata = (w, e) => (w.speciale && w.speciale.adunanze === false) || /tutti/i.test((e && e.n) || '');
+  const TUTTI = 'Tutta la congregazione', eTutti = (e) => min(e && e.g) === min(TUTTI);
+  const saltata = (w, e) => (w.speciale && w.speciale.adunanze === false) || /tutti/i.test((e && e.n) || '') || eTutti(e);
+  /** Le settimane con le adunanze di agosto (conta la data dell'adunanza infrasettimanale): pulisce tutta la congregazione. */
+  const diAgosto = (w) => ((w.ad && w.ad.I) || piu(w.lunedi, 2)).slice(5, 7) === '08';
   const pers = (id) => (U.d.fratelli || []).find((x) => x.id === id);
   /* Avviso sotto il nome: assente a quell'adunanza (t vuoto = a tutte e due), scritto a mano, referente di un altro gruppo. */
   function avviso(w, v, x, t) {
@@ -208,7 +211,7 @@
       const vuota = !e.g && !c[0] && !c[1] && !rif && !gen;
       return '<tr class="' + (nuovo ? 'm' : '') + '"><td class="mese">' + (nuovo ? MESI[m] : '') + '</td><td>' + dm(l) + ' – ' + dm(w.al) + '</td>' +
         (vuota && w.speciale ? '<td colspan="5" class="sp">' + esc(w.speciale.nome) + '</td>' :
-          '<td class="g' + (e.g2 ? ' due' : '') + '">' + esc(gruppiDi(e).join(' + ')) + '</td>' + (c[0] === c[1] ? '<td class="p" colspan="2">' + esc(c[0]) + '</td>' : '<td class="p">' + esc(c[0]) + '</td><td class="p">' + esc(c[1]) + '</td>') + '<td class="p">' + esc(rif) + '</td><td class="gen">' + esc(gen) + '</td>') +
+          '<td class="g' + (e.g2 || eTutti(e) ? ' due' : '') + '">' + esc(gruppiDi(e).join(' + ')) + '</td>' + (c[0] === c[1] ? '<td class="p" colspan="2">' + esc(c[0]) + '</td>' : '<td class="p">' + esc(c[0]) + '</td><td class="p">' + esc(c[1]) + '</td>') + '<td class="p">' + esc(rif) + '</td><td class="gen">' + esc(gen) + '</td>') +
         '<td class="n">' + esc(e.n || (w.speciale && !vuota ? w.speciale.nome : '')) + '</td></tr>';
     }).join('');
     return '<article class="pgm pul pgm-print"><header class="ph"><div><div class="cong">' + esc(D.cong || 'Napoli Pianura Trencia') + '</div><div class="gold"></div><div class="kick">Programma</div><h1>Pulizie della Sala</h1></div>' +
@@ -255,7 +258,7 @@
   /* Referente: uno per la settimana; se è stato cambiato per una sola adunanza (dalla Turnazione reparti) si vedono tutti e due. */
   function referente(w, e) {
     const i = chiA(e, 'r', 'I'), f = chiA(e, 'r', 'F');
-    if (e.g2 && !i && !f) return '<td></td>'; // con due gruppi il referente non c'è
+    if ((e.g2 || eTutti(e)) && !i && !f) return '<td></td>'; // con due gruppi il referente non c'è
     if (i === f) return '<td data-l="Referente" class="ad"><small class="g">settimana</small>' + selPersona(w, 'r', i, 'ref') + avviso(w, i, 'r') + '</td>';
     return '<td data-l="Referente" class="ad">' + [['I', i], ['F', f]].map(([t, v]) => '<small class="g">' + giorno(w.ad && w.ad[t]) + '</small>' + selPersona(w, 'r' + t, v, 'ref', t) + avviso(w, v, 'r', t)).join('') + '</td>';
   }
@@ -291,12 +294,17 @@
     return out;
   }
   function apriPannello() {
-    const D = U.d, imp = D.imp || {}, dal = primaLibera(), i = D.settimane.findIndex((w) => w.lunedi === dal);
-    // coordinatori: di partenza due mesi (le assenze del sondaggio si conoscono solo per i mesi vicini)
-    const fineP = D.settimane.filter((w) => w.lunedi.slice(0, 7) <= mesePiu(dal.slice(0, 7), 1)).pop();
-    U.tz = { gruppi: (imp.gruppi && imp.gruppi.length ? imp.gruppi : ordineCalendario(dal)).slice(), quanti: imp.quanti || 2, dal: dal, al: D.settimane[D.settimane.length - 1].lunedi, alP: (fineP || D.settimane[i]).lunedi,
-      faiG: true, faiC: true, faiR: false, due: true, rifai: false, storico: false, esclusi: {}, seme: 7, ris: null };
+    const D = U.d, imp = D.imp || {}, dal = primaLibera(), dopo = D.settimane.filter((w) => w.lunedi >= dal && !saltata(w, D.righe[w.lunedi]));
+    // prima i gruppi (tutto l'anno), poi i coordinatori un bimestre alla volta: si apre sul passo che manca
+    const fatti = dopo.some((w) => (D.righe[w.lunedi] || {}).g2), senza = dopo.filter((w) => !diAgosto(w) && !['I', 'F'].some((t) => chiA(D.righe[w.lunedi], 'c', t)))[0];
+    U.tz = { gruppi: (imp.gruppi && imp.gruppi.length ? imp.gruppi : ordineCalendario(dal)).slice(), quanti: imp.quanti || 2, dal: dal, al: D.settimane[D.settimane.length - 1].lunedi, agosto: true, bim: bimestre((senza || dopo[0] || { lunedi: dal }).lunedi),
+      faiG: !fatti, faiC: fatti, faiR: false, due: true, rifai: false, storico: false, esclusi: {}, seme: 7, ris: null };
   }
+  /** I bimestri della guida: gennaio–febbraio, marzo–aprile… (chiave = primo mese). La settimana conta nel mese del suo lunedì, come nella turnazione reparti. */
+  const bimestre = (l) => { const m = +l.slice(5, 7); return l.slice(0, 5) + String(m - (m % 2 ? 0 : 1)).padStart(2, '0'); };
+  const nomeBim = (b) => MESI[+b.slice(5, 7) - 1] + '–' + MESI[+b.slice(5, 7)];
+  const bimestri = () => U.d.settimane.filter((w) => w.lunedi > U.d.oggi && !saltata(w, U.d.righe[w.lunedi]) && !(U.tz.agosto && diAgosto(w) && !gruppiDi(U.d.righe[w.lunedi]).length)).map((w) => bimestre(w.lunedi)).filter((b, i, a) => a.indexOf(b) === i);
+  const nelBim = (w) => w.lunedi > U.d.oggi && bimestre(w.lunedi) === U.tz.bim;
   const mesePiu = (m, n) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 7);
   const puliti = () => { const v = []; U.tz.gruppi.forEach((g) => { g = String(g || '').trim(); if (g && !v.some((x) => min(x) === min(g))) v.push(g); }); return v; };
 
@@ -305,10 +313,10 @@
   function calcola() {
     const T = U.tz, D = U.d, M = window.MotorePulizie, G = puliti(), nuove = {}, tutte = D.settimane;
     const righe = {}; Object.keys(D.righe).forEach((l) => { righe[l] = Object.assign({}, D.righe[l]); });
-    const nel = (w, al) => w.lunedi >= T.dal && w.lunedi <= al && !saltata(w, D.righe[w.lunedi]);
+    const ferma = (w) => w.speciale && w.speciale.adunanze === false;
     if (T.faiG) {
       if (G.length < T.quanti + 1) throw new Error('Scrivi almeno ' + (T.quanti + 1) + ' gruppi');
-      const W = tutte.filter((w) => nel(w, T.al));
+      const W = tutte.filter((w) => w.lunedi >= T.dal && w.lunedi <= T.al && !(T.agosto && diAgosto(w)) && (eTutti(D.righe[w.lunedi]) ? !ferma(w) : !saltata(w, D.righe[w.lunedi])));
       if (!W.length) throw new Error('Nessuna settimana nel periodo scelto');
       const x = M.gruppi({ settimane: W, gruppi: G, quanti: T.quanti, seme: T.seme, primi: primoGiro(), prima: tutte.filter((w) => w.lunedi < T.dal && gruppiDi(D.righe[w.lunedi]).length).map((w) => gruppiDi(D.righe[w.lunedi])) });
       W.forEach((w, i) => {
@@ -317,10 +325,13 @@
         const ok = ['I', 'F'].map((t) => { const v = chiA(e, 'r', t), p = pers(v); return v && p && !ha(e, p.gruppo) ? '' : v; }); // via il referente che non è più di turno
         metti(e, 'r', ok[0], ok[1]); nuove[w.lunedi] = true;
       });
+      if (T.agosto) tutte.filter((w) => w.lunedi >= T.dal && diAgosto(w) && !ferma(w)).forEach((w) => {
+        const e = righe[w.lunedi] = Object.assign({}, righe[w.lunedi] || {}); e.g = TUTTI; delete e.g2; metti(e, 'r', '', ''); nuove[w.lunedi] = true;
+      });
     }
     if (T.faiC || T.faiR) {
-      const W = tutte.filter((w) => nel(w, T.alP)), posti = [], conto = { c: {}, r: {} }, dentro = {};
-      if (!W.length) throw new Error('Nessuna settimana nel periodo scelto per i coordinatori');
+      const W = tutte.filter((w) => nelBim(w) && !saltata(w, D.righe[w.lunedi])), posti = [], conto = { c: {}, r: {} }, dentro = {};
+      if (!W.length) throw new Error('In questo bimestre non ci sono settimane da assegnare');
       W.forEach((w) => { dentro[w.lunedi] = true; });
       const scelti = D.fratelli.filter((p) => p.coord && !T.esclusi['c' + p.id]), refs = D.fratelli.filter((p) => p.ref && !T.esclusi['r' + p.id]);
       if (T.faiC && !scelti.length) throw new Error('Scegli almeno un coordinatore');
@@ -350,25 +361,41 @@
     }
     T.ris = { righe: righe, nuove: Object.keys(nuove).sort(), gruppi: G };
   }
+  /** Settimane di agosto con due gruppi già segnati: si cambiano da sole, senza rifare la turnazione degli altri mesi. */
+  const agostoDaFare = () => U.d.settimane.filter((w) => w.lunedi > U.d.oggi && diAgosto(w) && (U.d.righe[w.lunedi] || {}).g2);
+  /* Il sondaggio dei mesi del bimestre: chi non ha risposto conta come disponibile, quindi va detto prima di proporre. */
+  const mesiBim = () => [U.tz.bim, mesePiu(U.tz.bim, 1)].filter((m) => U.d.settimane.some((w) => w.lunedi.slice(0, 7) === m && w.lunedi > U.d.oggi && !(U.tz.agosto && diAgosto(w))));
+  const muto = (id) => mesiBim().some((m) => (((U.d.risposte || {})[m] || {}).mancano || []).indexOf(id) >= 0);
+  function sondaggioBim() {
+    if (!U.d.risposte) return '';
+    return mesiBim().map((m) => {
+      const x = U.d.risposte[m], nome = cap(MESI[+m.slice(5, 7) - 1]);
+      if (!x || !x.chiesto) return '<p class="pu-av"><b>' + nome + ':</b> il sondaggio non è ancora stato mandato. La proposta tiene conto solo delle assenze segnate da te.</p>';
+      if (x.mancano.length) return '<p class="pu-av"><b>' + nome + ':</b> non hanno ancora risposto ' + x.mancano.map((id) => esc(nomePers(U.d, id, true))).join(', ') + '. La proposta li considera disponibili.</p>';
+      return '<p class="pu-av ok"><b>' + nome + ':</b> tutti i coordinatori interpellati hanno risposto.</p>';
+    }).join('');
+  }
   function pannello() {
     const T = U.tz, D = U.d, opz = (v, da) => D.settimane.filter((w) => w.lunedi >= (da || D.oggi) || w.lunedi === v).map((w) => '<option value="' + w.lunedi + '"' + (w.lunedi === v ? ' selected' : '') + '>' + dm(w.lunedi) + ' – ' + dm(w.al) + '</option>').join('');
     const spunta = (k, t) => '<label><input type="checkbox" data-pt="spunta" data-v="' + k + '"' + (T[k] ? ' checked' : '') + '> ' + t + '</label>', G = puliti();
-    const chips = (x, tipo) => '<div class="pu-ch">' + D.fratelli.filter((p) => p[tipo]).map((p) => '<button type="button" class="' + (T.esclusi[x + p.id] ? '' : 'on') + '" data-pt="chip" data-v="' + x + p.id + '" aria-pressed="' + !T.esclusi[x + p.id] + '">' + esc(p.nome.charAt(0) + '. ' + p.cognome) + ' · ' + esc(p.gruppo || 'senza gruppo') + '</button>').join('') + '</div>';
+    const chips = (x, tipo) => '<div class="pu-ch">' + D.fratelli.filter((p) => p[tipo]).map((p) => '<button type="button" class="' + (T.esclusi[x + p.id] ? '' : 'on') + '" data-pt="chip" data-v="' + x + p.id + '" aria-pressed="' + !T.esclusi[x + p.id] + '">' + esc(p.nome.charAt(0) + '. ' + p.cognome) + ' · ' + esc(p.gruppo || 'senza gruppo') + (x === 'c' && muto(p.id) ? ' · ?' : '') + '</button>').join('') + '</div>';
     const senza = (tipo, x) => G.filter((g) => !D.fratelli.some((p) => p[tipo] && !T.esclusi[x + p.id] && min(p.gruppo) === min(g)));
     const ignoti = G.filter((g) => !D.gruppi.some((x) => min(x) === min(g))), sc = senza('coord', 'c'), sr = senza('ref', 'r'), n = G.length;
     let h = '<div class="pu-tz" id="puTz"><div class="rg" style="justify-content:space-between"><h3>Crea la turnazione</h3><button class="btn small soft" data-pt="chiudi">Chiudi</button></div>' +
-      '<div class="rg"><span>A partire dalla settimana</span><select data-pt="campo" data-v="dal">' + opz(T.dal) + '</select></div>' +
-      '<div class="pu-sez">' + spunta('faiG', '<b>Gruppi</b>');
-    if (T.faiG) h += '<div class="rg"><span>Ogni settimana puliscono</span><span class="pu-seg"><button type="button" data-pt="quanti" data-v="1" class="' + (T.quanti === 1 ? 'on' : '') + '">1 gruppo</button><button type="button" data-pt="quanti" data-v="2" class="' + (T.quanti === 2 ? 'on' : '') + '">2 gruppi insieme</button></span>' +
+      '<div class="rg"><span class="pu-seg"><button type="button" data-pt="modo" data-v="g" class="' + (T.faiG ? 'on' : '') + '">1 · Gruppi</button><button type="button" data-pt="modo" data-v="c" class="' + (T.faiG ? '' : 'on') + '">2 · Coordinatori</button></span></div>' +
+      (agostoDaFare().length ? '<p class="pu-av">Ad agosto ' + agostoDaFare().length + ' settimane hanno ancora i gruppi in turnazione. <button class="btn small" data-pt="agosto" style="background:#A86F00;border-color:#A86F00;margin-left:6px">Agosto: tutta la congregazione</button></p>' : '') +
+      '<div class="pu-sez">';
+    if (T.faiG) h += '<div class="rg"><span>A partire dalla settimana</span><select data-pt="campo" data-v="dal">' + opz(T.dal) + '</select></div>' +
+      '<div class="rg"><span>Ogni settimana puliscono</span><span class="pu-seg"><button type="button" data-pt="quanti" data-v="1" class="' + (T.quanti === 1 ? 'on' : '') + '">1 gruppo</button><button type="button" data-pt="quanti" data-v="2" class="' + (T.quanti === 2 ? 'on' : '') + '">2 gruppi insieme</button></span>' +
       '<span>fino al</span><select data-pt="campo" data-v="al">' + opz(T.al, T.dal) + '</select></div>' +
+      '<div class="rg">' + spunta('agosto', 'Ad agosto pulisce tutta la congregazione') + '</div>' +
       '<div><h4>I gruppi (' + n + ')</h4><div class="pu-gg">' + T.gruppi.map((g, i) => '<div><button type="button" class="su" data-pt="su" data-v="' + i + '" aria-label="Sposta prima"' + (i ? '' : ' disabled') + '>↑</button><input type="text" data-pt="nome" data-v="' + i + '" value="' + esc(g) + '" placeholder="Nome del gruppo" aria-label="Gruppo ' + (i + 1) + '"><button type="button" data-pt="via" data-v="' + i + '" aria-label="Togli ' + esc(g) + '">×</button></div>').join('') + '</div>' +
       '<div class="rg" style="margin-top:8px"><button class="btn small soft" data-pt="piu">+ Aggiungi gruppo</button><button class="btn small soft" data-pt="anag">Riprendi dall\'anagrafica</button></div></div>' +
       (primoGiro().length ? '<p class="pu-av ok"><b>Primo giro:</b> ' + primoGiro().map((k) => esc(k.join(' + '))).join(' · ') + '. Segue l\'ordine dell\'elenco: per cambiarlo usa le frecce ↑.</p>' : '') +
       (T.quanti === 2 && n > 2 ? '<p class="rp-aiuto" style="margin:0">Con ' + n + ' gruppi gli abbinamenti sono ' + n * (n - 1) / 2 + ': in ' + n * (n - 1) / 2 + ' settimane ognuno pulisce una volta con ciascuno degli altri, poi si ricomincia.</p>' : '') +
       (ignoti.length ? '<p class="pu-av">Non ' + (ignoti.length > 1 ? 'sono' : 'è') + ' in anagrafica: <b>' + esc(ignoti.join(', ')) + '</b>. La turnazione dei gruppi funziona lo stesso; per i coordinatori e i referenti serve che i fratelli abbiano quel gruppo in anagrafica.</p>' : '');
-    h += '</div><div class="pu-sez"><div class="rg">' + spunta('faiC', '<b>Coordinatori</b>') + (T.quanti === 1 ? spunta('faiR', '<b>Referenti</b>') : '') + '</div>';
-    if (T.faiC || T.faiR) h += (T.faiC ? '<div class="rg"><span class="pu-seg"><button type="button" data-pt="due" data-v="1" class="' + (T.due ? 'on' : '') + '">Uno per adunanza</button><button type="button" data-pt="due" data-v="" class="' + (T.due ? '' : 'on') + '">Uno per tutta la settimana</button></span></div>' : '') +
-      '<div class="rg"><span>fino al</span><select data-pt="campo" data-v="alP">' + opz(T.alP, T.dal) + '</select></div>' +
+    if (!T.faiG) h += '<div class="rg"><span class="pu-seg" style="flex-wrap:wrap">' + bimestri().map((b) => '<button type="button" data-pt="bim" data-v="' + b + '" class="' + (T.bim === b ? 'on' : '') + '">' + cap(nomeBim(b)) + '</button>').join('') + '</span></div>' + sondaggioBim() +
+      (T.quanti === 1 ? '<div class="rg">' + spunta('faiR', 'Anche i referenti') + '</div>' : '') + (T.faiC ? '<div class="rg"><span class="pu-seg"><button type="button" data-pt="due" data-v="1" class="' + (T.due ? 'on' : '') + '">Uno per adunanza</button><button type="button" data-pt="due" data-v="" class="' + (T.due ? '' : 'on') + '">Uno per tutta la settimana</button></span></div>' : '') +
       (T.faiC ? '<div><h4>Coordinatori in turnazione</h4>' + chips('c', 'coord') + '</div>' : '') + (T.faiR ? '<div><h4>Referenti in turnazione</h4>' + chips('r', 'ref') + '</div>' : '') +
       '<div class="rg">' + (T.quanti === 2 ? spunta('storico', 'Conta anche i turni di prima, con un gruppo alla volta') : '') + spunta('rifai', 'Rifai anche quelli già scelti') + '</div>' +
       (T.faiC && sc.length ? '<p class="pu-av">Senza un coordinatore abilitato: <b>' + esc(sc.join(', ')) + '</b>. Quando tocca a loro propongo i coordinatori del reparto, a rotazione.</p>' : '') +
@@ -381,7 +408,7 @@
   }
   function anteprima() {
     const T = U.tz, D = U.d, R = T.ris, N = R.nuove, sett = D.settimane.filter((w) => N.indexOf(w.lunedi) >= 0), nm = (id) => esc(nomePers(D, id, true)) || '<span style="color:#B3261E">nessuno</span>';
-    const haP = (w) => (T.faiC || T.faiR) && w.lunedi <= T.alP;
+    const haP = () => T.faiC || T.faiR;
     let h = '<div class="pu-sez"><h4>Anteprima · non ancora salvata</h4><div class="pu-ant"><div style="max-height:900px;overflow:auto"><table class="set"><thead><tr><th>Settimana</th><th>Gruppi</th><th>Coordinatori</th>' + (T.faiR ? '<th>Referente</th>' : '') + '</tr></thead><tbody>' + sett.map((w) => {
       const e = R.righe[w.lunedi], ad = ['I', 'F'].filter((t) => !w.ad || w.ad[t]);
       const righe = (x) => { const v = ad.map((t) => chiA(e, x, t)); return !haP(w) && !v.some(Boolean) ? '' : v.every((y) => y === v[0]) ? nm(v[0]) : ad.map((t, i) => '<span style="white-space:nowrap">' + giorno(w.ad && w.ad[t]) + ' ' + nm(v[i]) + '</span>').join('<br>'); };
@@ -389,7 +416,7 @@
       return '<tr><td>' + dm(w.lunedi) + '</td><td class="gr" data-l="Gruppi"><b>' + esc(gruppiDi(e).join(' + ')) + '</b></td>' + (c ? '<td data-l="Coord.">' + c + '</td>' : '<td></td>') + (!T.faiR ? '' : rr ? '<td data-l="Referente">' + rr + '</td>' : '<td></td>') + '</tr>';
     }).join('') + '</tbody></table></div><div style="display:grid;gap:12px;align-content:start">';
     if (T.faiG) {
-      const G = R.gruppi, per = {}; N.filter((l) => l <= T.al).forEach((l) => gruppiDi(R.righe[l]).forEach((g) => { per[g] = (per[g] || 0) + 1; }));
+      const G = R.gruppi, per = {}; N.filter((l) => !eTutti(R.righe[l])).forEach((l) => gruppiDi(R.righe[l]).forEach((g) => { per[g] = (per[g] || 0) + 1; }));
       const v = G.map((g) => per[g] || 0), a = Math.min.apply(null, v), b = Math.max.apply(null, v);
       if (T.quanti === 2) {
         const c = coppie(R.righe, D.settimane.map((w) => w.lunedi)), k = G.length * (G.length - 1) / 2; let mancano = 0, visti = {}, quando = '';
@@ -428,9 +455,16 @@
     if (k === 'applica') {
       const out = {}, R = T.ris;
       R.nuove.forEach((l) => { const e = R.righe[l] || {}, o = out[l] = {}; ['g', 'g2', 'c', 'cI', 'cF', 'r', 'rI', 'rF'].forEach((f) => { o[f] = e[f] || ''; }); });
-      if (!confirm('Applico la turnazione a ' + R.nuove.length + ' settimane? I gruppi che c\'erano in quelle settimane vengono sostituiti.')) return;
+      if (!confirm('Applico la turnazione a ' + R.nuove.length + ' settimane? ' + (T.faiG ? 'I gruppi che c\'erano in quelle settimane vengono sostituiti.' : 'Cambiano solo i coordinatori.'))) return;
       u.disabled = true; u.textContent = 'Salvo…';
       return applica(out, T.faiG ? { quanti: T.quanti, gruppi: R.gruppi } : null, 'Turnazione salvata').catch((e) => { u.disabled = false; u.textContent = 'Riprova'; P.toast(e.message, true); });
+    }
+    if (k === 'agosto') {
+      const out = {}, W = agostoDaFare();
+      W.forEach((w) => { out[w.lunedi] = { g: TUTTI, g2: '', c: '', cI: '', cF: '', r: '', rI: '', rF: '' }; });
+      if (!confirm('Dal ' + dm(W[0].lunedi) + ' al ' + dm(W[W.length - 1].al) + ' scrivo «' + TUTTI + '» al posto dei gruppi? Gli altri mesi restano come sono.')) return;
+      u.disabled = true;
+      return applica(out, null, 'Agosto: tutta la congregazione').catch((e) => { u.disabled = false; P.toast(e.message, true); });
     }
     if (k === 'rinomina') {
       const da = document.getElementById('puDa').value, a = document.getElementById('puA').value.trim(), out = {};
@@ -443,6 +477,8 @@
       return applica(out, imp, 'Nome cambiato').catch((e) => { u.disabled = false; P.toast(e.message, true); });
     }
     T.ris = null; // ogni scelta diversa toglie l'anteprima vecchia
+    if (k === 'modo') { T.faiG = v === 'g'; T.faiC = !T.faiG; T.faiR = false; }
+    if (k === 'bim') T.bim = v;
     if (k === 'quanti') { T.quanti = Number(v); if (T.quanti === 2) T.faiR = false; }
     if (k === 'su') { const i = Number(v); T.gruppi.splice(i - 1, 0, T.gruppi.splice(i, 1)[0]); }
     if (k === 'due') T.due = !!v;
@@ -458,7 +494,7 @@
     const k = u.dataset.pt, v = u.dataset.v;
     if (k === 'nome') { T.gruppi[Number(v)] = u.value.trim(); if (T.ris) { T.ris = null; setTimeout(rd, 200); } return; } // senza anteprima non ridisegno: la tastiera del telefono resta aperta
     if (k === 'spunta') T[v] = u.checked;
-    if (k === 'campo') { T[v] = u.value; if (T.al < T.dal) T.al = T.dal; if (T.alP < T.dal) T.alP = U.d.settimane.filter((w) => w.lunedi >= T.dal && w.lunedi.slice(0, 7) <= mesePiu(T.dal.slice(0, 7), 1)).pop().lunedi; }
+    if (k === 'campo') { T[v] = u.value; if (T.al < T.dal) T.al = T.dal; }
     T.ris = null; rd();
   });
 
