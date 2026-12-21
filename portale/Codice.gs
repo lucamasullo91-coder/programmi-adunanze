@@ -1391,6 +1391,13 @@ function reparti(k, mese) {
     storico = storico.filter((y) => !sw[y.settimana_id]).concat(t);
     adunanzeReparti_(cal, settimane_(cal, m), x.nessuna || {}).forEach((a) => { if (!adPrima.some((b) => b.id === a.id)) adPrima.push(a); });
   }
+  // I coordinatori delle pulizie contano nell'equità come gli altri turni, adunanza per adunanza: si leggono dal Programma pulizie
+  storico = storico.filter((t) => t.incarico_id !== 'PUL_COORD');
+  adPrima.forEach((a) => {
+    if (a.nessuna || a.settimana_id >= primo) return;
+    const c = idPersona_(pulA_(puliziaSettimana_(a.settimana_id, false), 'c', a.tipo === 'INFRA' ? 'I' : 'F'));
+    if (c) storico.push({ settimana_id: a.settimana_id, adunanza_id: a.id, incarico_id: 'PUL_COORD', posizione: 1, persona_id: c });
+  });
   const prima = piu_(primo, -7);
   const settimanaPrima = storico.some((t) => t.settimana_id === prima) ? { id: prima, lunedi: prima } : null;
 
@@ -3188,7 +3195,7 @@ function pulizie(k, anno) {
   const fratelli = persone_().filter((p) => p.sesso === 'Uomo').map((p) => ({ id: p.id, nome: p.n, cognome: p.cognome, gruppo: p.gruppo, coord: !!coord[p.id], ref: !!ref[p.id] }))
     .sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome, 'it'));
   return { anno: anno, oggi: oggi, settimane: lunediAnno_(anno).map((l) => ({ lunedi: l, al: piu_(l, 6), speciale: speciali[l] || null, ad: date[l] || {} })),
-    turnazione: true, imp: x.imp || null, righe: x.righe || {}, assenti: assentiSettimane_(cal, anno), risposte: rispostePul_(cal, anno, coord), gruppi: gruppiServizio_(), fratelli: fratelli, cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), luca: !!io.tutto };
+    turnazione: true, imp: x.imp || null, righe: x.righe || {}, assenti: assentiSettimane_(cal, anno), gruppi: gruppiServizio_(), fratelli: fratelli, cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), luca: !!io.tutto };
 }
 /** Per ogni settimana (lunedì) chi è assente a un'adunanza e in quali date: assenze segnate nella turnazione,
  * periodi «dal… al…» e risposte al sondaggio. Solo dal mese scorso a tre mesi avanti (gli altri non servono e costano). */
@@ -3202,17 +3209,6 @@ function assentiSettimane_(cal, anno) {
       const lun = id.slice(0, 10);
       Object.keys(x[id].chi).forEach((p) => { const s = out[lun] = out[lun] || {}; (s[p] = s[p] || []).push(x[id].data); });
     });
-  }
-  return out;
-}
-/** Programma pulizie: per ogni mese vicino se il sondaggio è stato mandato e quali coordinatori delle pulizie non hanno risposto. */
-function rispostePul_(cal, anno, coord) {
-  const out = {}, ora = oggi_().slice(0, 7), a = meseDopo_(ora, 3);
-  for (let m = 0; m < 12; m++) {
-    const mese = meseDopo_(anno + '-09', m);
-    if (mese < ora || mese > a) continue;
-    const rd = assentiMese_(cal, mese).rd, prev = Object.keys(rd.previsti);
-    out[mese] = { chiesto: prev.length > 0, mancano: prev.filter((id) => coord[id] && !rd.risposte[id]) };
   }
   return out;
 }
@@ -3340,6 +3336,35 @@ function cambioPulizia(k, lunedi, campo, valore) {
     if (MEMO_.pulizie) { delete MEMO_.pulizie[anno]; delete MEMO_.pulizie[anno + 'p']; }
   } finally { lock.releaseLock(); }
   registroUnaVolta_(io, 'pulizie', 'programma pulizie ' + anno + '/' + (anno + 1) + ' modificato');
+  return true;
+}
+/** I coordinatori delle pulizie proposti dalla turnazione reparti: { 'lunedì-INFRA': persona, 'lunedì-FINE': persona }.
+ *  Si scrivono qui, nel Programma pulizie (una sola fonte): fogli, bacheca, WhatsApp e Telegram li leggono da qui. Vuoto = nessuno. */
+function pu_coordinatori(k, scelte) {
+  const io = richiedi_(k);
+  if (!puoPulizie_(io)) richiediAmbito_(k, 'reparti');
+  const ids = {}, anni = {}; persone_().forEach((p) => { ids[p.id] = true; });
+  Object.keys(scelte || {}).forEach((ad) => {
+    const m = /^(\d{4}-\d{2}-\d{2})-(INFRA|FINE)$/.exec(ad), v = String(scelte[ad] || '');
+    if (!m) throw new Error('Adunanza non valida.');
+    if (v && !ids[v]) throw new Error('Persona non trovata in anagrafica.');
+    const a = annoTeocratico_(m[1]); (anni[a] = anni[a] || []).push({ lun: m[1], t: m[2] === 'INFRA' ? 'I' : 'F', v: v });
+  });
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    Object.keys(anni).forEach((anno) => {
+      const x = leggiImpostazione_('pulizie:' + anno, null) || { righe: {} };
+      anni[anno].forEach((s) => {
+        const e = x.righe[s.lun] = x.righe[s.lun] || {}, I = pulA_(e, 'c', 'I'), F = pulA_(e, 'c', 'F');
+        delete e.c; e.cI = I; e.cF = F; e['c' + s.t] = s.v;
+        normalizzaPul_(e);
+        if (!Object.keys(e).length) delete x.righe[s.lun];
+      });
+      scriviImpostazione_('pulizie:' + anno, x);
+      if (MEMO_.pulizie) { delete MEMO_.pulizie[anno]; delete MEMO_.pulizie[anno + 'p']; }
+    });
+  } finally { lock.releaseLock(); }
+  registroUnaVolta_(io, 'pulizie', 'coordinatori delle pulizie proposti dalla turnazione reparti');
   return true;
 }
 /** Il programma pulizie pubblicato (bacheca): settimane del mese con gruppo, incaricati e pulizia generale. */

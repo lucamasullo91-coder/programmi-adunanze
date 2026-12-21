@@ -139,6 +139,7 @@ function pulizie(...a) { return F_('pulizie', a); }
 function pu_applica(...a) { return F_('pu_applica', a); }
 function salvaPulizia(...a) { return F_('salvaPulizia', a); }
 function cambioPulizia(...a) { return F_('cambioPulizia', a); }
+function pu_coordinatori(...a) { return F_('pu_coordinatori', a); }
 function pa_spostaAdunanza(...a) { return F_('pa_spostaAdunanza', a); }
 function ds_stato(...a) { return F_('ds_stato', a); }
 function ds_salva(...a) { return F_('ds_salva', a); }
