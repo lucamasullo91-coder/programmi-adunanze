@@ -32,9 +32,18 @@ function personeGenerale(g: PulG) {
   return stessi || (!c && !r) ? null : { c, r };
 }
 
+/** Coordinator and referente of the week: one line each, or one for each meeting when they change ("Coord. mercoledì"). */
+function personeSettimana(g: PulG): { et: string; breve: string; nome: string }[] {
+  return ([["coord", "Coordinatore", "Coord."], ["ref", "Referente", "Ref."]] as const).flatMap(([k, et, b]) => {
+    const n = g.adunanze.map((a) => nomeDi(a[k] ?? null) || nomeDi(g[k]));
+    if (!n.length || n.every((x) => x === n[0])) return [{ et, breve: et, nome: n[0] ?? nomeDi(g[k]) }];
+    return g.adunanze.map((a, i) => ({ et: `${b} ${giornoSett(a.data)}`, breve: `${b} ${giornoSett(a.data).slice(0, 3)}`, nome: n[i]! }));
+  }).filter((x) => x.nome);
+}
+
 /** The caption under image C, ready to paste in the group. */
 export function didascaliaGruppo(g: PulG) {
-  const righe = [`🧹 Questa settimana tocca a noi, gruppo ${g.gruppo}!`];
+  const righe = [`🧹 Questa settimana tocca a noi, gruppo ${g.gruppo}${g.con ? `, insieme al gruppo ${g.con}` : ""}!`];
   const dopo = g.adunanze.map((a) => `${giornoSett(a.data)} ${giornoMese(a.data)}`);
   const parti: string[] = [];
   if (dopo.length) parti.push(`${dopo.join(" e ")} dopo l'adunanza`);
@@ -43,8 +52,7 @@ export function didascaliaGruppo(g: PulG) {
     const t = parti.join("; ");
     righe.push(t.charAt(0).toUpperCase() + t.slice(1) + ".");
   }
-  const c = nomeDi(g.coord), r = nomeDi(g.ref);
-  const pers = [c && `coordinatore ${c}`, r && `referente ${r}`].filter(Boolean).join(", ");
+  const pers = personeSettimana(g).map((x) => `${x.et.toLowerCase().replace("coord.", "coordinatore").replace("ref.", "referente")} ${x.nome}`).join(", ");
   if (pers) righe.push(pers.charAt(0).toUpperCase() + pers.slice(1) + ".");
   const pg = personeGenerale(g);
   if (pg) righe.push(`Pulizia generale: ${[pg.c && `coordinatore ${pg.c}`, pg.r && `referente ${pg.r}`].filter(Boolean).join(", ")}.`);
@@ -84,7 +92,7 @@ function ImmagineA({ g, s }: { g: PulG; s: SettWA }) {
       <div style={{ background: COLORE_GRUPPO, color: "#fff", padding: "64px 72px 58px", flex: "none" }}>
         <div style={{ ...k, color: "#fff", fontSize: 34, opacity: 0.92 }}>Pulizie · settimana</div>
         <div style={{ fontSize: 96, fontWeight: 800, lineHeight: 1.04, marginTop: 10, whiteSpace: "nowrap" }}>{MAIU(intervallo(s.lunedi, s.al)).replace(/ – /, "–")}</div>
-        <div style={{ fontSize: 46, fontWeight: 700, marginTop: 18, letterSpacing: ".05em" }}>GRUPPO {MAIU(g.gruppo)}</div>
+        <div style={{ fontSize: 46, fontWeight: 700, marginTop: 18, letterSpacing: ".05em" }}>{g.con ? `GRUPPI ${MAIU(g.gruppo)} + ${MAIU(g.con)}` : `GRUPPO ${MAIU(g.gruppo)}`}</div>
       </div>
       <div style={{ flex: 1, padding: "52px 72px 60px", display: "flex", flexDirection: "column", gap: 34 }}>
         {g.adunanze.length > 0 && (
@@ -115,8 +123,9 @@ function ImmagineA({ g, s }: { g: PulG; s: SettWA }) {
           </div>
         )}
         <div style={{ marginTop: "auto" }}>
-          <Persona et="Coordinatore" nome={nomeDi(g.coord)} grande />
-          <Persona et="Referente" nome={nomeDi(g.ref)} grande />
+          {personeSettimana(g).map((x) => (
+            <Persona key={x.et} et={x.et} nome={x.nome} grande />
+          ))}
         </div>
       </div>
     </div>
@@ -125,6 +134,7 @@ function ImmagineA({ g, s }: { g: PulG; s: SettWA }) {
 
 /** Image C: the same week in one strip, 1080×540. */
 function ImmagineC({ g, s }: { g: PulG; s: SettWA }) {
+  const pers = personeSettimana(g);
   const celle = [
     ...g.adunanze.map((a) => ({ t: breve(a.data), sotto: "Dopo l'adunanza", piccolo: "", gen: false })),
     ...(g.generale ? [{ t: g.generale.data ? breve(g.generale.data) : "DA DEFINIRE", sotto: "Pulizia generale", piccolo: orarioGen(g), gen: true }] : []),
@@ -133,7 +143,7 @@ function ImmagineC({ g, s }: { g: PulG; s: SettWA }) {
   return (
     <div className="wa-g" style={{ ...base, width: DIM_GRUPPO.C.w, height: DIM_GRUPPO.C.h }}>
       <div style={{ background: COLORE_GRUPPO, color: "#fff", padding: "36px 52px", display: "flex", justifyContent: "space-between", alignItems: "baseline", flex: "none" }}>
-        <span style={{ ...k, color: "#fff", fontSize: 36 }}>Pulizie · gruppo {g.gruppo}</span>
+        <span style={{ ...k, color: "#fff", fontSize: g.con ? 27 : 36, letterSpacing: g.con ? ".07em" : ".14em" }}>{g.con ? `Pulizie · ${g.gruppo} + ${g.con}` : `Pulizie · gruppo ${g.gruppo}`}</span>
         <span style={{ fontSize: 54, fontWeight: 800, whiteSpace: "nowrap" }}>{al}</span>
       </div>
       <div style={{ flex: 1, display: "grid", gridTemplateColumns: `repeat(${Math.max(celle.length, 1)}, 1fr)`, textAlign: "center" }}>
@@ -155,20 +165,14 @@ function ImmagineC({ g, s }: { g: PulG; s: SettWA }) {
           </div>
         ))}
       </div>
-      {(nomeDi(g.coord) || nomeDi(g.ref)) && (
-        <div style={{ borderTop: `4px solid ${LINEA}`, padding: "26px 52px", display: "flex", justifyContent: "space-between", gap: 24, fontSize: 32, flex: "none" }}>
-          {nomeDi(g.coord) && (
-            <span>
-              <span style={{ ...k, fontSize: 22 }}>Coordinatore </span>
-              <b style={{ fontWeight: 700 }}>{MAIU(nomeDi(g.coord))}</b>
+      {pers.length > 0 && (
+        <div style={{ borderTop: `4px solid ${LINEA}`, padding: pers.length > 2 ? "18px 40px" : "26px 52px", display: "flex", justifyContent: "space-between", gap: 20, fontSize: pers.length > 2 ? 27 : 32, flex: "none" }}>
+          {pers.map((x) => (
+            <span key={x.et}>
+              <span style={{ ...k, fontSize: pers.length > 2 ? 20 : 22, ...(pers.length > 2 ? { display: "block", marginBottom: 4 } : {}) }}>{x.breve} </span>
+              <b style={{ fontWeight: 700 }}>{MAIU(x.nome)}</b>
             </span>
-          )}
-          {nomeDi(g.ref) && (
-            <span>
-              <span style={{ ...k, fontSize: 22 }}>Referente </span>
-              <b style={{ fontWeight: 700 }}>{MAIU(nomeDi(g.ref))}</b>
-            </span>
-          )}
+          ))}
         </div>
       )}
     </div>

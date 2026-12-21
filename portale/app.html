@@ -245,7 +245,7 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
       });
     });
   }
-  var MODULI = { reparti: ['stampa.css', 'motore-reparti.js', 'reparti.js'], comitive: ['stampa.css', 'foglio-comitive.css', 'foglio-comitive.js', 'comitive.js'], domeniche: ['stampa.css', 'foglio-comitive.css', 'foglio-comitive.js', 'comitive.js'], programmi: ['programmi.js'], discorsi: ['discorsi.js'], espositori: ['programmi.js'], telegram: ['programmi.js'], whatsapp: ['programmi.js'], pulizie: ['pulizie.js'], organigramma: ['stampa.css', 'organigramma.js'],
+  var MODULI = { reparti: ['stampa.css', 'motore-reparti.js', 'reparti.js'], comitive: ['stampa.css', 'foglio-comitive.css', 'foglio-comitive.js', 'comitive.js'], domeniche: ['stampa.css', 'foglio-comitive.css', 'foglio-comitive.js', 'comitive.js'], programmi: ['programmi.js'], discorsi: ['discorsi.js'], espositori: ['programmi.js'], telegram: ['programmi.js'], whatsapp: ['programmi.js'], pulizie: ['motore-pulizie.js', 'pulizie.js'], organigramma: ['stampa.css', 'organigramma.js'],
     bacheca: ['stampa.css', 'foglio-comitive.css', 'foglio-comitive.js', 'motore-reparti.js', 'reparti.js', 'comitive.js', 'pulizie.js', 'programmi.js', 'organigramma.js', 'bacheca.js'] };
   MODULI.bachecaProgrammi = MODULI.bacheca; MODULI.bachecaEspositori = MODULI.bacheca;
   var TITOLI = { reparti: 'Turnazione reparti', comitive: 'Comitive', programmi: 'Programmi adunanze', espositori: 'Programma espositori', telegram: 'Telegram', discorsi: 'Appuntamenti discorsi pubblici', bacheca: 'Bacheca', domeniche: 'Domeniche del gruppo', pulizie: 'Programma pulizie', whatsapp: 'Pronto per WhatsApp', organigramma: 'Ruoli e gruppi' };
@@ -262,7 +262,8 @@ h3.t{margin:16px 0 6px;font-size:13px;letter-spacing:.12em;text-transform:upperc
     return new Promise(function (ok, ko) {
       if (window.google && google.script && google.script.run) {
         var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { ko(new Error(e && e.message || String(e))); });
-        r[fn].apply(r, [K].concat(args));
+        // funzioni nate dopo l'ultimo ponte: passano da «chiama» (stesse regole: mai quelle che finiscono con _)
+        if (typeof r[fn] === 'function') r[fn].apply(r, [K].concat(args)); else r.chiama(fn, [K].concat(args));
       } else if (window.__MOCK) {
         try { ok(JSON.parse(JSON.stringify(window.__MOCK[fn].apply(null, [K].concat(args))))); } catch (e) { ko(e); }
       } else ko(new Error('Server non raggiungibile'));

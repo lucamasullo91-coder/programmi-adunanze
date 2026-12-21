@@ -128,10 +128,18 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 
 ### Pulizie
 - Si compilano solo nel Programma pulizie (Luca e il coordinatore del reparto Pulizie). La turnazione le mostra e la proposta le rispetta.
-- Il referente deve essere del gruppo di turno, altrimenti il campo resta vuoto. Per il coordinatore è preferibile, ma non obbligatorio.
-- Coordinatore e referente si possono cambiare per una sola adunanza (campi `cI`/`rI`/`cF`/`rF` della settimana nel Programma pulizie, anche dalla scheda Pulizie della turnazione). Il referente resta sempre del gruppo di turno: se non c'è nessuno, resta vuoto.
+- **Due gruppi insieme (dal 4 gennaio 2027):** ogni riga ha `g` e `g2`; altrove (turnazione, fogli) il testo è «A + B» (`gruppiPulTesto_`).
+- **Coordinatore e referente per adunanza:** `c`/`r` = stessa persona alle due adunanze; `cI`/`cF`, `rI`/`rF` = persone diverse (infrasettimanale, fine settimana).
+  `normalizzaPul_` tiene una sola forma; per leggere usare sempre `pulA_(e, ruolo, 'I'|'F')` sul server e `chiA` nella pagina, mai `e.c` da solo.
+- **Con due gruppi insieme il referente non c'è** (il server lo toglie, fogli e immagini non mostrano la riga). Con un gruppo solo deve essere di quel gruppo, altrimenti resta vuoto. Per il coordinatore è preferibile, ma non obbligatorio: i gruppi senza coordinatore
+  sono coperti a rotazione dai coordinatori del reparto Pulizie.
+- **Crea la turnazione** (`motore-pulizie.js`, salva con `pu_applica`): gruppi tutti con tutti (un abbinamento si ripete solo quando sono finiti gli altri),
+  a giri (nessuno torna finché non hanno pulito tutti), mai due settimane di fila; il primo giro segue l'ordine dell'elenco (di partenza quello del calendario); nomi e numero dei gruppi si scrivono nel pannello (possono non essere ancora in anagrafica).
+  Coordinatori: prima l'equità, poi la preferenza per i gruppi di turno, saltando gli assenti. Prima l'anteprima, poi «Applica».
+- Nella proposta dei reparti chi coordina le pulizie a una sola adunanza è impegnato solo a quella (`ctx().impegni`, conta per le sovrapposizioni e non per l'equità).
+- La turnazione pubblicata porta con sé le pulizie di quel momento (`repartiDaPubblicare_`), anche se il Programma pulizie non è pubblicato.
 - Se chi è in servizio alle pulizie risulta assente a quell'adunanza, compare sempre un avviso.
-- Gruppi: Agnello, Ciotola, Colasante, Guerrazzi, Muto, Sodano.
+- I gruppi vengono dall'anagrafica; da gennaio 2027 possono cambiare.
 
 ### Comitive
 - Equità rispetto alle disponibilità date sul totale del mese. Chi dà una sola disponibilità ha la priorità ed entra comunque.
@@ -253,6 +261,11 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 1. Modifica fatta e provata (sezione 5).
 2. Se è cambiato `src/`: `npm run build` e commit anche di `dist/app.js`.
 3. Commit con messaggio chiaro in italiano e push.
-4. Se è cambiato un file `.gs`: Luca lo incolla in Apps Script, poi **Esegui il deployment → Gestisci deployment → Modifica →
-   Versione: Nuova versione → Esegui il deployment**. Senza questo passaggio il link del portale continua a usare il codice vecchio.
+4. **Niente più copia e incolla: il ponte.** In Apps Script («PORTALE – IN USO», legato al Foglio «Congregazione – dati») c'è solo `portale/Ponte.gs`,
+   che scarica `portale/Codice.gs` dal ramo **stabile** entro 10 minuti e lo usa solo se l'impronta coincide con `portale/versione.txt`; altrimenti tiene
+   l'ultima versione buona (Proprietà dello script `PONTE_*`). A ogni cambio Luca riceve un avviso Telegram.
+   `npm run build` (o `node strumenti/ponte.mjs`) aggiorna `versione.txt` e `Ponte.gs`: **obbligatorio** dopo ogni modifica a `Codice.gs`.
+   Le funzioni nuove chiamate dalla pagina passano da `chiama`, senza toccare Apps Script. Il ponte va reinstallato (lo fa Claude dal browser, poi nuovo
+   deployment) solo se serve un attivatore nuovo, una voce di menu nuova o un servizio Google nuovo (da aggiungere anche a `permessi_`). Modificare `strumenti/ponte.base.gs`, mai `Ponte.gs`.
+   I passaggi su GitHub (unire in main, poi main → stabile) li fa Claude; Luca lavora dall'iPad.
 5. Scrivi a Luca in 3 righe: cosa è cambiato, cosa deve fare lui, cosa controllare.
