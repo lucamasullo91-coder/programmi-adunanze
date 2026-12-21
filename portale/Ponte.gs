@@ -59,7 +59,7 @@ if (k && chat) UrlFetchApp.fetch('https://api.telegram.org/bot' + k + '/sendMess
 }
 function provaPonte() { const t0 = Date.now(), t = codice_(), t1 = Date.now(), m = apri_(t); Logger.log('Ponte ok: ' + Object.keys(m).length + ' funzioni, versione ' + impronta_(t).slice(0, 8) + ', lettura ' + (t1 - t0) + ' ms, avvio ' + (Date.now() - t1) + ' ms'); }
 // Mai chiamata: Google ricava da qui i permessi del progetto, gli stessi che usa Codice.gs.
-function permessi_() {
+function scopiPonte_() {
 SpreadsheetApp.getActive(); SpreadsheetApp.openById(''); SpreadsheetApp.getUi(); DriveApp.createFolder(''); DriveApp.getFileById('').makeCopy(); DriveApp.getFoldersByName(''); DriveApp.getRootFolder();
 MailApp.sendEmail({}); MailApp.getRemainingDailyQuota(); ScriptApp.newTrigger(''); ScriptApp.getProjectTriggers(); ScriptApp.getService(); Session.getActiveUser().getEmail(); Session.getEffectiveUser().getEmail(); HtmlService.createHtmlOutput('');
 }
