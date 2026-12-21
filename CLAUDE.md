@@ -250,7 +250,7 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 
 - Ispirata alle pubblicazioni, a jw.org e a JW Library. Carattere **Fira Sans** (non IBM Plex); Noto Serif solo dove imita il testo delle pubblicazioni.
 - Colori dei programmi da `dati/AAAA-MM.json` → `stile.colori`: infrasettimanale = colore del titolo sulla copertina della guida
-  del bimestre, fine settimana = colore della Torre di Guardia. Numero e tema delle parti nel colore della sezione.
+  del bimestre, fine settimana = colore di copertina della Torre di Guardia (`stile.colori.fine`, scritto da `strumenti/colori_tdg.py`; da gennaio 2027), uguale in tutte le sezioni. Numero e tema delle parti nel colore della sezione.
 - Un cambio di colori, date, orari o immagini nei Programmi adunanze deve comparire da solo anche nella turnazione reparti
   e nella bacheca (principio della sezione 3).
 - Date: per esteso in maiuscolo nel colore della sezione (es. MER 7 GEN). Nomi per esteso, nome e cognome sulla stessa riga.

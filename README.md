@@ -36,7 +36,8 @@ chi compila non le vede. Ogni 15 minuti lo script manda le immagini confermate N
 2. Generare i mesi con `strumenti/build2.py dati` e aggiungere il bimestre in `dati/indice.json`.
 3. Colori: infrasettimanale = colore del titolo «Vita cristiana e ministero» sulla copertina della Guida
    (`stile.colori.infra` nei mesi del bimestre). Fine settimana = Torre di Guardia: aggiungere copertina e articoli
-   in `strumenti/colori_tdg.json` e lanciare `python3 strumenti/colori_tdg.py dati` (scurisce da solo i colori troppo chiari).
+   in `strumenti/colori_tdg.json` e lanciare `python3 strumenti/colori_tdg.py dati` (scurisce da solo i colori troppo chiari e
+   scrive la copertina anche in `stile.colori.fine`, che usano Turnazione reparti, bacheca e immagini WhatsApp).
 4. Fare il push: la pagina lo vede subito, senza toccare Apps Script.
 
 ## Programma espositori (OEM)
