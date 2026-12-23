@@ -9,7 +9,7 @@
   const P = window.PC, S = P.S, esc = P.esc;
   const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
   const GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
-  const U = { anno: 0, d: null, carico: false, pub: null, scrivi: {}, tz: null, scheda: 'ad', sala: null, annoS: 0, apri: '', fogliaS: false };
+  const U = { anno: 0, d: null, carico: false, pub: null, scrivi: {}, tz: null, scheda: 'ad', sala: null, annoS: 0, apri: '', fogliaS: false, dettS: false };
   const dm = (iso) => iso.slice(8) + '/' + iso.slice(5, 7);
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const piu = (s, n) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
@@ -87,6 +87,13 @@
   .pu4 .sala .t{height:34px;display:grid;grid-template-columns:42px 1fr 22px;gap:8px;align-items:center;border-bottom:1px solid #D9DCE0}.pu4 .sala .d{background:var(--c,#1F2630);color:#fff;font-size:17px;line-height:.95;font-weight:700;height:30px;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center}.pu4 .sala .d small{font-size:7.8px;line-height:1;font-weight:600;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
   .pu4 .sala .t b{display:block;font-size:16.5px;line-height:1;font-weight:700;text-transform:uppercase;color:var(--c,#1F2630)}.pu4 .sala .t span{display:block;font-weight:500;font-size:10px;line-height:1.1;color:#3B4652;margin-top:2px;white-space:nowrap}.pu4 .sala .t svg{width:21px;height:21px}.pu4 .sala .ev{background:#FBF1DC;grid-template-columns:42px 1fr}.pu4 .sala .ev b{font-size:12px;text-transform:none}
   .pu4 .sala footer{margin-top:10px;border-top:1px solid #4D5A68;padding-top:7px;display:flex;justify-content:space-between;font-size:10.8px;color:#3B4652}.pu4 .sala footer b{color:#1F2630}
+  .pu4 .dett{height:1122px!important}.pu4 .dett+.dett{margin-top:18px}.pu4 .dett .y{text-align:right}.pu4 .dett .y small{display:block;font-size:12.5px;line-height:1;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4D5A68;margin-top:12px}
+  .pu4 .sala.dett main{grid-template-columns:1fr;grid-template-rows:repeat(3,1fr);gap:16px;margin-top:16px}.pu4 .dett section{min-height:0}.pu4 .dett h2{margin-bottom:8px}
+  .pu4 .dett .cc{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.pu4 .dett .c{border:1px solid #D9DCE0;border-top:0;border-radius:4px;background:#fff;display:flex;flex-direction:column;min-width:0;overflow:hidden;padding-bottom:8px}
+  .pu4 .dett .h{background:var(--c,#1F2630);color:#fff;font-size:30px;line-height:1;font-weight:700;padding:8px 10px 7px;display:flex;justify-content:space-between;align-items:baseline;flex-direction:row-reverse}.pu4 .dett .h small{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+  .pu4 .dett .c>b{font-size:17px;line-height:1;font-weight:700;text-transform:uppercase;color:var(--c);padding:10px 10px 9px;border-bottom:1px solid #E4E6E9;margin-bottom:9px}.pu4 .dett h3{margin:0 10px;font-size:12.5px;line-height:1.2;font-weight:700;color:#1F2630}.pu4 .dett h4{margin:0 10px 5px;font-size:11px;line-height:1.25;font-weight:500;color:#4D5A68;letter-spacing:0;text-transform:none}
+  .pu4 .dett ul{margin:0;padding:0 8px 0 22px;list-style:disc}.pu4 .dett li{font-size:12.5px;line-height:1.38;color:#1F2630}.pu4 .dett li::marker{color:var(--c)}.pu4 .dett .e3{margin:auto 8px 0;background:#FBF1DC;border-radius:3px;padding:7px 0 3px}.pu4 .dett .e3 h3{color:#7A5200}
+  .pu4 .dett .no{background:#FBF1DC;border-color:#F2C66D}.pu4 .dett .no>b{font-size:14px;line-height:1.15;text-transform:none;color:#1F2630;border-bottom-color:#F2C66D}.pu4 .dett .no p{margin:0 10px;font-size:12px;line-height:1.35;color:#3B4652}
   .pu4 .pgm-fit{width:100%;overflow:hidden;margin:0 auto;max-width:794px}.pu4 .pgm-scale{transform-origin:top left;width:794px}
   .pu4{--ink2:#1F2630;--slate:#4D5A68;--gold:#F2C66D;--rule:#D9D6D0;--mgold:#A86F00}
   .pu4 .pgm.pul{width:794px;min-height:1123px;background:#fff;color:var(--ink2);font-family:"Fira Sans","Segoe UI",system-ui,sans-serif;padding:26px 36px 16px;display:flex;flex-direction:column;margin:0 auto;box-sizing:border-box}
@@ -271,8 +278,8 @@
     if (X.carico) return h + '<p class="nota">Carico la rotazione…</p>';
     if (X.errore) return h + '<p class="pu-av no">' + esc(X.errore) + '</p>';
     h += '<section class="ps-box"><div class="pu-bar" style="margin:0"><span class="pu-anno"><button data-pu="annoS" data-v="-1" aria-label="Anno prima">‹</button>' + X.anno + '<button data-pu="annoS" data-v="1" aria-label="Anno dopo">›</button></span><h3>Rotazione delle congregazioni</h3>' +
-      '<button class="btn soft" data-pu="foglioS">' + (U.fogliaS ? 'Torna ai turni' : 'Foglio A4') + '</button>' + (U.fogliaS ? '<button class="btn" data-pu="pdfS" style="background:#A86F00;border-color:#A86F00">Prepara PDF</button>' : '') + '</div>';
-    if (U.fogliaS) return h + '<div class="rp-anteprima pu4"><div class="pgm-fit"><div class="pgm-scale" id="psScale">' + P.fogli.sala(X) + '</div></div></div></section>';
+      '<button class="btn soft" data-pu="foglioS">' + (U.fogliaS ? 'Torna ai turni' : 'Foglio A4') + '</button>' + (U.fogliaS ? '<span class="pu-seg"><button data-pu="tipoS" data-v="0" class="' + (U.dettS ? '' : 'on') + '">Tutto l\'anno</button><button data-pu="tipoS" data-v="1" class="' + (U.dettS ? 'on' : '') + '">Dettagliato</button></span><button class="btn" data-pu="pdfS" style="background:#A86F00;border-color:#A86F00">Prepara PDF</button>' : '') + '</div>';
+    if (U.fogliaS) return h + '<div class="rp-anteprima pu4"><div class="pgm-fit"><div class="pgm-scale" id="psScale">' + (U.dettS ? P.fogli.salaDett(X) : P.fogli.sala(X)) + '</div></div></div></section>';
     h += '<p class="rp-aiuto">Ordine fisso: <b>' + esc(X.cong.join(' · ')) + '</b>. Se un sabato non si pulisce, il turno passa al sabato dopo e gli altri scorrono da soli.</p><div class="ps-anno">';
     MESI.forEach((m, i) => {
       h += '<div class="ps-m"><h4>' + m + '</h4>' + X.turni.filter((t) => +t.sab.slice(5, 7) - 1 === i).map((t) => {
@@ -323,6 +330,16 @@
         '<div class="t ev"><div class="d"><small>sab</small>' + +t.sab.slice(8) + '</div><div><b>' + esc(t.salta) + '</b><span>Nessuna pulizia</span></div></div>' :
         '<div class="t" style="--c:' + tinta(X, t.c) + '"><div class="d"><small>' + GG[dow(t.data)] + '</small>' + +t.data.slice(8) + '</div><div><b>' + esc(t.c) + '</b><span>' + LAVORI[t.l][0] + '</span></div>' + ico(t.l) + '</div>')).join('') + '</section>').join('') +
       '</main><footer><span>I turni seguono sempre lo stesso ordine: <b>' + esc(X.cong.join(' · ')) + '</b></span><span>khgcpgm' + String(X.anno).slice(2) + '-I</span></footer></article>';
+  };
+  /** Il foglio dettagliato: quattro pagine, un trimestre per pagina, con i lavori delle schede E-2 ed E-3 per ogni sabato. */
+  const E2 = [['Bagni', 'Auditorium', 'Seconda sala', 'Sala multifunzione', 'Podio'], ['Bagni', 'Deposito pulizie'], ['Bagni', 'Acustica']];
+  P.fogli.salaDett = function (X) {
+    return [0, 1, 2, 3].map((q) => '<article class="pgm sala dett pgm-print"><header><div><div class="k">Congregazioni di Pianura</div><div class="gold"></div><h1>Pulizia generale<br>della Sala del Regno</h1></div><div class="y">' + X.anno + '<small>' + MESI[q * 3] + ' – ' + MESI[q * 3 + 2] + '</small></div></header><main>' +
+      [0, 1, 2].map((j) => { const m = q * 3 + j; return '<section><h2>' + MESI[m] + '</h2><div class="cc">' + X.turni.filter((t) => +t.sab.slice(5, 7) - 1 === m).map((t) => (t.salta ?
+        '<div class="c no"><div class="h"><small>Sabato</small>' + +t.sab.slice(8) + '</div><b>' + esc(t.salta) + '</b><p>La Sala non si usa: nessuna pulizia</p></div>' :
+        '<div class="c" style="--c:' + tinta(X, t.c) + '"><div class="h"><small>' + ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'][dow(t.data)] + '</small>' + +t.data.slice(8) + '</div><b>' + esc(t.c) + '</b><h3>Scheda E-2</h3><h4>Pulizie settimanali</h4><ul>' + E2[t.l].map((x) => '<li>' + x + '</li>').join('') + '</ul>' +
+          (t.l === 2 ? '<div class="e3"><h3>Scheda E-3</h3><h4>Pulizie mensili</h4></div>' : '') + '</div>')).join('') + '</div></section>'; }).join('') +
+      '</main><footer><span>I turni seguono sempre lo stesso ordine: <b>' + esc(X.cong.join(' · ')) + '</b></span><span>khgcpgm' + String(X.anno).slice(2) + '-I · ' + (q + 1) + '/4</span></footer></article>').join('');
   };
   function adatta() {
     document.querySelectorAll('.pu4 .pgm-fit').forEach((fit) => {
@@ -539,6 +556,7 @@
     if (k === 'scheda') { U.scheda = u.dataset.v; U.apri = ''; return rd(); }
     if (k === 'annoS') { const a = U.annoS + Number(u.dataset.v); if (a < 2026 || a > 2040) return; U.annoS = a; U.sala = null; U.apri = ''; return rd(); }
     if (k === 'foglioS') { U.fogliaS = !U.fogliaS; return rd(); }
+    if (k === 'tipoS') { U.dettS = u.dataset.v === '1'; return rd(); }
     if (k === 'apriS') { U.apri = U.apri === u.dataset.v ? '' : u.dataset.v; return rd(); }
     if (k === 'saltaS') { const m = document.getElementById('psMotivo').value.trim(); if (!m) return P.toast('Scrivi il motivo', true); u.disabled = true; return salvaSala(u.dataset.v, 'salta', m).then(rd); }
     if (k === 'normaleS') { u.disabled = true; return salvaSala(u.dataset.v, 'normale').then(rd); }
@@ -554,10 +572,10 @@
     if (k === 'foglio') { U.foglio = !U.foglio; return P.disegna(); }
     if (k === 'pdf' || k === 'pdfS') {
       // PDF diretto (niente finestra di stampa: niente link del portale a piè di pagina)
-      const el = document.querySelector((k === 'pdf' ? '#puScale' : '#psScale') + ' .pgm-print');
-      if (!el) return;
+      const el = [...document.querySelectorAll((k === 'pdf' ? '#puScale' : '#psScale') + ' .pgm-print')];
+      if (!el.length) return;
       P.toast('Preparo il PDF…');
-      return (window.PdfPortale ? Promise.resolve() : P.carica('pdf.js')).then(() => window.PdfPortale.salva([el], k === 'pdf' ? 'Programma pulizie ' + U.anno + '-' + (U.anno + 1) : 'Pulizia generale Sala del Regno ' + U.annoS))
+      return (window.PdfPortale ? Promise.resolve() : P.carica('pdf.js')).then(() => window.PdfPortale.salva(el, k === 'pdf' ? 'Programma pulizie ' + U.anno + '-' + (U.anno + 1) : 'Pulizia generale Sala del Regno ' + U.annoS + (U.dettS ? ' - dettagliato' : '')))
         .catch((e) => P.toast('PDF non riuscito: ' + e.message, true));
     }
     if (k === 'pubblica') {
