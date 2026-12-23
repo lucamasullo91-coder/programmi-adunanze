@@ -2,13 +2,14 @@
  * una riga per settimana con uno o due gruppi, coordinatore di ogni adunanza, referente, pulizia generale (gruppo, data, coordinatore, referente) e note.
  * «Crea la turnazione» compone i gruppi (tutti con tutti) con motore-pulizie.js; i coordinatori si propongono nella Turnazione reparti: prima si vede l'anteprima, poi si applica.
  * Ogni riga si salva da sola. I gruppi si scrivono (anche i nomi che avevano allora, per lo storico);
+ * Scheda «Pulizie generali della Sala»: la rotazione del sabato fra le congregazioni (sala:programma); la data della nostra pulizia generale viene da lì.
  * le persone si scelgono dall'anagrafica o si scrivono a mano (chi non c'è più). Foglio A4 e pubblicazione in bacheca. */
 (function () {
   'use strict';
   const P = window.PC, S = P.S, esc = P.esc;
   const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
   const GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
-  const U = { anno: 0, d: null, carico: false, pub: null, scrivi: {}, tz: null };
+  const U = { anno: 0, d: null, carico: false, pub: null, scrivi: {}, tz: null, scheda: 'ad', sala: null, annoS: 0, apri: '', fogliaS: false, dettS: false };
   const dm = (iso) => iso.slice(8) + '/' + iso.slice(5, 7);
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const piu = (s, n) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
@@ -67,6 +68,32 @@
   .pu-ant td.n,.pu-ant th.n{text-align:center}.pu-ant td small{display:block;color:var(--slate);font-size:11px}
   .pu-mx{overflow:auto}.pu-mx table{font-size:11.5px;width:auto}.pu-mx td,.pu-mx th{text-align:center!important;padding:4px 6px!important}.pu-side .pu-mx table{font-size:11px}.pu-side .pu-mx td,.pu-side .pu-mx th{padding:4px 3.5px!important}.pu-t td.dal .sp{display:block;white-space:normal}.pu-mx td.x{background:#F0EEE9}
   @media(max-width:820px){.pu-ant .set tr{display:grid;grid-template-columns:86px 1fr;padding:6px 0;border-bottom:1px solid #EFEBE2}.pu-ant .set thead{display:none}.pu-ant .set td{border:0;padding:1px 4px}.pu-ant .set td:first-child{grid-row:1/9;font-weight:700}.pu-ant .set td:not(:first-child){grid-column:2}.pu-ant .set td[data-l]:not(.gr):before{content:attr(data-l) ': ';color:var(--slate)}}
+  .pu-schede{display:flex;gap:4px;border-bottom:2px solid #A86F00;margin:0 0 12px;flex-wrap:wrap}.pu-schede button{border:0;background:#F5F3EF;color:#7A5200;font:inherit;font-weight:700;font-size:13.5px;padding:10px 11px;border-radius:8px 8px 0 0;cursor:pointer}.pu-schede button.on{background:#A86F00;color:#fff}
+  .ps-box{background:#fff;border:1px solid var(--rule);border-radius:8px;padding:12px;margin:0 0 14px;display:grid;gap:10px;min-width:0}.ps-box>*{min-width:0}.ps-box h3{margin:0;font-size:16px;color:#7A5200;flex:1}.ps-box .rp-aiuto{margin:0}
+  .ps-nostri{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}.ps-n{border:1px solid var(--rule);border-left:4px solid #521F46;border-radius:0 8px 8px 0;padding:10px;display:grid;grid-template-columns:1fr 122px;gap:8px;align-content:start}.ps-n>*{min-width:0}.ps-n.pass{opacity:.65}
+  .ps-d{grid-column:1/-1}.ps-d b{display:block;font-size:17px;color:#521F46;text-transform:uppercase}.ps-d span{font-size:12.5px;color:var(--slate)}
+  .ps-n label{display:grid;gap:3px;font-size:11px;font-weight:700;color:var(--slate)}.ps-n label:nth-of-type(3),.ps-n p{grid-column:1/-1}.ps-n p{margin:0;font-size:12.5px}.ps-n .cons{color:#7A5200}
+  .ps-n input,.ps-n input[type=time]{min-width:0}.ps-n input,.ps-n select,.ps-mod input,.ps-mod select{width:100%;box-sizing:border-box;border:1px solid var(--rule);border-radius:6px;padding:8px;background:#fff;font:inherit;font-size:14px}
+  .ps-anno{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;align-items:start}.ps-m h4{margin:0 0 4px;background:#4D5A68;color:#fff;padding:6px 9px;border-radius:5px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+  .ps-t{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:9px;align-items:center;padding:5px;border-bottom:1px solid #EFEBE2}.ps-t.pass{opacity:.55}.ps-t.noi{background:#F5EEF4}.ps-t.via{background:#FBF1DC}
+  .ps-t .q{background:var(--c,#1F2630);color:#fff;border-radius:5px;text-align:center;font-weight:800;font-size:16px;line-height:1;padding:4px 0}.ps-t small{display:block;font-size:11px;font-weight:500}.ps-t .t small{color:var(--slate)}.ps-t .t small.no{color:#B3261E;font-weight:700}.ps-t .t b{color:var(--c,#1F2630);font-size:14px}.ps-t.via .t b{color:#7A5200}
+  .ps-t button{border:0;background:none;color:#7A5200;text-decoration:underline;font:inherit;font-size:12.5px;padding:9px 4px;cursor:pointer}
+  .ps-mod{background:#FAF6EC;padding:10px;display:grid;gap:12px;font-size:13px}.ps-mod .rg{display:grid;gap:6px;margin:5px 0}.ps-mod small{color:var(--slate)}
+  .pu4 .pgm.sala{width:794px;height:1123px;background:#fff;color:#1F2630;font-family:"Fira Sans","Segoe UI",system-ui,sans-serif;padding:36px 38px 24px;display:flex;flex-direction:column;margin:0 auto;box-sizing:border-box;overflow:hidden}.pu4 .sala *{box-sizing:border-box}
+  .pu4 .sala header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #4D5A68;padding-bottom:11px}.pu4 .sala .k{font-size:11px;font-weight:600;letter-spacing:.26em;text-transform:uppercase;color:#4D5A68}.pu4 .sala .gold{width:98px;height:3px;background:#F2C66D;margin:5px 0 6px}
+  .pu4 .sala h1{margin:0;font-size:30px;line-height:1;font-weight:700;text-transform:uppercase;color:#2E6E7C}.pu4 .sala .y{font-size:53px;line-height:.8;font-weight:700;color:#2E6E7C}
+  .pu4 .sala .leg{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:11px 0 12px}.pu4 .sala .leg div{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:center;background:#F6F5F2;border-radius:5px;padding:6px 8px}.pu4 .sala .leg p{margin:0}.pu4 .sala .leg svg{width:27px;height:27px}.pu4 .sala .leg b{font-size:12.6px;line-height:1.15;display:block}.pu4 .sala .leg span{font-size:10.2px;line-height:1.25;display:block;color:#3B4652}
+  .pu4 .sala main{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:9px 15px}.pu4 .sala section{display:flex;flex-direction:column}.pu4 .sala h2{margin:0 0 3px;font-size:15px;line-height:1;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#fff;background:#4D5A68;border-radius:3px;padding:6px 8px 5px;border:0}
+  .pu4 .sala .t{height:34px;display:grid;grid-template-columns:42px 1fr 22px;gap:8px;align-items:center;border-bottom:1px solid #D9DCE0}.pu4 .sala .d{background:var(--c,#1F2630);color:#fff;font-size:17px;line-height:.95;font-weight:700;height:30px;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center}.pu4 .sala .d small{font-size:7.8px;line-height:1;font-weight:600;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1px}
+  .pu4 .sala .t b{display:block;font-size:16.5px;line-height:1;font-weight:700;text-transform:uppercase;color:var(--c,#1F2630)}.pu4 .sala .t span{display:block;font-weight:500;font-size:10px;line-height:1.1;color:#3B4652;margin-top:2px;white-space:nowrap}.pu4 .sala .t svg{width:21px;height:21px}.pu4 .sala .ev{background:#FBF1DC;grid-template-columns:42px 1fr}.pu4 .sala .ev b{font-size:12px;text-transform:none}
+  .pu4 .sala footer{margin-top:10px;border-top:1px solid #4D5A68;padding-top:7px;display:flex;justify-content:space-between;font-size:10.8px;color:#3B4652}.pu4 .sala footer b{color:#1F2630}
+  .pu4 .dett{height:1122px!important}.pu4 .dett+.dett{margin-top:18px}.pu4 .dett .y{text-align:right}.pu4 .dett .y small{display:block;font-size:12.5px;line-height:1;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4D5A68;margin-top:12px}
+  .pu4 .sala.dett main{grid-template-columns:1fr;grid-template-rows:repeat(3,1fr);gap:16px;margin-top:16px}.pu4 .dett section{min-height:0}.pu4 .dett h2{margin-bottom:8px}
+  .pu4 .dett .cc{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.pu4 .dett .c{border:1px solid #D9DCE0;border-top:0;border-radius:4px;background:#fff;display:flex;flex-direction:column;min-width:0;overflow:hidden;padding-bottom:8px}
+  .pu4 .dett .h{background:var(--c,#1F2630);color:#fff;font-size:30px;line-height:1;font-weight:700;padding:8px 10px 7px;display:flex;justify-content:space-between;align-items:baseline;flex-direction:row-reverse}.pu4 .dett .h small{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+  .pu4 .dett .c>b{font-size:17px;line-height:1;font-weight:700;text-transform:uppercase;color:var(--c);padding:10px 10px 9px;border-bottom:1px solid #E4E6E9;margin-bottom:9px}.pu4 .dett h3{margin:0 10px;font-size:12.5px;line-height:1.2;font-weight:700;color:#1F2630}.pu4 .dett h4{margin:0 10px 5px;font-size:11px;line-height:1.25;font-weight:500;color:#4D5A68;letter-spacing:0;text-transform:none}
+  .pu4 .dett ul{margin:0;padding:0 8px 0 22px;list-style:disc}.pu4 .dett li{font-size:12.5px;line-height:1.38;color:#1F2630}.pu4 .dett li::marker{color:var(--c)}.pu4 .dett .e3{margin:auto 8px 0;background:#FBF1DC;border-radius:3px;padding:7px 0 3px}.pu4 .dett .e3 h3{color:#7A5200}
+  .pu4 .dett .no{background:#FBF1DC;border-color:#F2C66D}.pu4 .dett .no>b{font-size:14px;line-height:1.15;text-transform:none;color:#1F2630;border-bottom-color:#F2C66D}.pu4 .dett .no p{margin:0 10px;font-size:12px;line-height:1.35;color:#3B4652}
   .pu4 .pgm-fit{width:100%;overflow:hidden;margin:0 auto;max-width:794px}.pu4 .pgm-scale{transform-origin:top left;width:794px}
   .pu4{--ink2:#1F2630;--slate:#4D5A68;--gold:#F2C66D;--rule:#D9D6D0;--mgold:#A86F00}
   .pu4 .pgm.pul{width:794px;min-height:1123px;background:#fff;color:var(--ink2);font-family:"Fira Sans","Segoe UI",system-ui,sans-serif;padding:26px 36px 16px;display:flex;flex-direction:column;margin:0 auto;box-sizing:border-box}
@@ -111,6 +138,11 @@
   /* ── una riga: gruppi di turno, chi c'è a ogni adunanza ── */
   const min = (x) => String(x || '').trim().toLowerCase();
   const gruppiDi = (e) => (e ? [e.g, e.g2].filter(Boolean) : []);
+  /* ── pulizia generale: la data del nostro turno viene dal programma della Sala, il gruppo è uno o due («A + B») ── */
+  const gruppiGen = (e) => String((e && e.gg) || '').split('+').map((x) => x.trim()).filter(Boolean);
+  const nostro = (l) => ((U.d && U.d.sala && U.d.sala.nostri) || {})[l] || null;
+  const dataGen = (D, l) => { const t = D.sala && D.sala.nostri && D.sala.nostri[l]; return t ? t.data : (D.righe[l] || {}).gd || ''; };
+  const dataIt = (iso) => GG[dow(iso)] + ' ' + +iso.slice(8) + ' ' + MESI[+iso.slice(5, 7) - 1];
   const ha = (e, g) => gruppiDi(e).some((x) => min(x) === min(g));
   /** Coordinatore ('c') o referente ('r') all'adunanza t ('I' infrasettimanale, 'F' fine settimana). */
   const chiA = (e, x, t) => (e ? e[x + t] || e[x] || '' : '');
@@ -137,7 +169,7 @@
   function selPersona(w, campo, v, tipo, t) {
     const lun = w.lunedi, D = U.d, txt = v && String(v).indexOf('txt:') === 0, e = D.righe[lun];
     if (txt || U.scrivi[lun + campo]) return '<input data-pu="txt" data-l="' + lun + '" data-c="' + campo + '" value="' + esc(txt ? v.slice(4) : '') + '" placeholder="Nome e cognome">';
-    const turno = campo.charAt(0) === 'g' ? [e && e.gg ? { g: e.gg } : e] : [e], di = (p) => ha(turno[0], p.gruppo);
+    const turno = campo.charAt(0) === 'g' ? [e && e.gg ? { g: gruppiGen(e)[0], g2: gruppiGen(e)[1] } : e] : [e], di = (p) => ha(turno[0], p.gruppo);
     const via = (((D.assenti || {})[lun]) || {}), manca = (p) => (via[p.id] || []).some((g) => !t || !w.ad || g === w.ad[t]);
     const o = (p) => '<option value="' + p.id + '"' + (v === p.id ? ' selected' : '') + '>' + esc(p.cognome + ' ' + p.nome) + (manca(p) ? ' (assente)' : '') + '</option>';
     const gruppo = (et, l) => (l.length ? '<optgroup label="' + esc(et) + '">' + l.map(o).join('') + '</optgroup>' : '');
@@ -162,7 +194,9 @@
     const h0 = P.testata('Programma pulizie', U.d ? 'Anno teocratico ' + U.d.anno + '/' + (U.d.anno + 1) : '', 'home');
     if (!U.d) { if (!U.carico) carica(U.anno); return h0 + '<p class="nota">Carico…</p>'; }
     const D = U.d;
-    let h = h0 + '<div class="pu-bar"><span class="pu-anno"><button data-pu="anno" data-v="-1" aria-label="Anno prima">‹</button>' + D.anno + '/' + (D.anno + 1) + '<button data-pu="anno" data-v="1" aria-label="Anno dopo">›</button></span>' +
+    const schede = D.sala ? '<div class="pu-schede"><button data-pu="scheda" data-v="ad" class="' + (U.scheda === 'ad' ? 'on' : '') + '">Nostra congregazione</button><button data-pu="scheda" data-v="sala" class="' + (U.scheda === 'sala' ? 'on' : '') + '">Generali della Sala</button></div>' : '';
+    if (D.sala && U.scheda === 'sala') return h0 + schede + vistaSala();
+    let h = h0 + schede + '<div class="pu-bar"><span class="pu-anno"><button data-pu="anno" data-v="-1" aria-label="Anno prima">‹</button>' + D.anno + '/' + (D.anno + 1) + '<button data-pu="anno" data-v="1" aria-label="Anno dopo">›</button></span>' +
       (D.turnazione ? '<button class="btn" data-pt="apri" style="background:#A86F00;border-color:#A86F00">Crea la turnazione</button>' : '') + '<button class="btn soft" data-pu="foglio">' + (U.foglio ? 'Torna al programma' : 'Foglio A4') + '</button>' + pubblicazione() + '<span class="rp-salvo" id="puSalvo"></span></div>' +
       '<datalist id="puGruppi">' + D.gruppi.map((g) => '<option value="' + esc(g) + '">').join('') + '</datalist>' +
       '<p class="rp-aiuto">Una riga per settimana, da settembre ad agosto. Ogni cambio si salva da solo e vale anche per la Turnazione reparti, i fogli, la bacheca e le immagini WhatsApp. I coordinatori si scelgono adunanza per adunanza. Per lo storico puoi scrivere il nome che il gruppo aveva allora e, con «Scrivo io il nome…», anche chi oggi non è più in anagrafica.</p>';
@@ -180,7 +214,7 @@
         '<td data-l="2° gruppo"><input list="puGruppi" data-pu="f" data-l="' + l + '" data-c="g2" value="' + esc(e.g2 || '') + '" placeholder="—"' + (D.turnazione ? '' : ' disabled') + '></td>' +
         cella(w, e, 'I') + cella(w, e, 'F') + referente(w, e) +
         '<td data-l="Pulizia generale · gruppo" class="g2"><input list="puGruppi" data-pu="f" data-l="' + l + '" data-c="gg" value="' + esc(e.gg || '') + '" placeholder="—"></td>' +
-        '<td data-l="Data"><input type="date" min="' + l + '" max="' + w.al + '" data-pu="f" data-l="' + l + '" data-c="gd" value="' + esc(e.gd || '') + '"></td>' +
+        (nostro(l) ? '<td data-l="Data" class="ad"><b>' + dataIt(nostro(l).data) + '</b><small class="g">dal programma della Sala</small></td>' : '<td data-l="Data"><input type="date" min="' + l + '" max="' + w.al + '" data-pu="f" data-l="' + l + '" data-c="gd" value="' + esc(e.gd || '') + '"></td>') +
         '<td data-l="Ora"><input type="time" data-pu="f" data-l="' + l + '" data-c="go" value="' + esc(e.go || '') + '" title="Vuoto = orario da comunicare"></td>' +
         '<td data-l="Coord. generale">' + selPersona(w, 'gc', e.gc, 'coord') + '</td><td data-l="Ref. generale">' + selPersona(w, 'gr', e.gr, 'ref') + '</td>' +
         '<td data-l="Note" class="nota"><input data-pu="f" data-l="' + l + '" data-c="n" value="' + esc(e.n || '') + '" placeholder=""></td></tr>';
@@ -189,7 +223,7 @@
     // conteggi come nel foglio di CM («N° turnazioni in un anno»)
     const g = {}, co = {}, re = {}, cg = {};
     Object.keys(D.righe).forEach((l) => { const e = D.righe[l];
-      gruppiDi(e).forEach((x) => { (g[x] = g[x] || { p: 0, q: 0 }).p++; }); if (e.gg) (g[e.gg] = g[e.gg] || { p: 0, q: 0 }).q++;
+      gruppiDi(e).forEach((x) => { (g[x] = g[x] || { p: 0, q: 0 }).p++; }); gruppiGen(e).forEach((x) => { (g[x] = g[x] || { p: 0, q: 0 }).q++; });
       [['c', co], ['r', re]].forEach(([x, o]) => ['I', 'F'].forEach((t) => { const id = chiA(e, x, t); if (id) o[id] = (o[id] || 0) + 1; })); if (e.gc) cg[e.gc] = (cg[e.gc] || 0) + 1; });
     const elenco = (o) => { const k = Object.keys(o).sort((a, b) => o[b] - o[a]); return k.length ? '<table>' + k.map((id) => '<tr><td>' + esc(nomePers(D, id, true)) + '</td><td class="n">' + o[id] + '</td></tr>').join('') + '</table>' : '<p class="nota" style="margin:0">Nessuno.</p>'; };
     h += '<div class="pu-side"><section><h4>Turnazioni ' + D.anno + '/' + (D.anno + 1) + '</h4><table><tr><td></td><td class="n" title="Dopo le adunanze">Post</td><td class="n" title="Pulizia generale">Gen.</td></tr>' +
@@ -199,6 +233,74 @@
     return h;
   };
 
+  /* ══════════ Pulizie generali della Sala: rotazione fra le congregazioni ══════════ */
+  const LAVORI = [['Bagni · Sale e podio', 'Scheda E-2: bagni, auditorium, seconda sala, sala multifunzione, podio'], ['Bagni · Deposito', 'Scheda E-2: bagni, deposito pulizie'], ['Bagni · Acustica · Mensili', 'Scheda E-2: bagni, acustica. In più la Scheda E-3, pulizie mensili']];
+  const IC = ['<path d="M3 21h18M12 21v-9M7 12h10M5 5h14l-2 7H7L5 5zM12 5V2.5"/>', '<path d="M5 9h14l-1.6 12H6.6L5 9zM7 9a5 5 0 0 1 10 0"/>', '<path d="M4 9.5v5h4l5 4.5V5L8 9.5H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>'];
+  const ico = (i) => '<svg viewBox="0 0 24 24" fill="none" stroke="#4D5A68" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + IC[i] + '</svg>';
+  const TINTE = ['#2E6E7C', '#A86F00', '#A8432B', '#521F46', '#4D5A68', '#2E75B5', '#5B7F2B'];
+  const tinta = (S1, c) => TINTE[Math.max(0, S1.cong.indexOf(c)) % TINTE.length];
+  function caricaSala() {
+    const a = U.annoS = U.annoS || Math.max(2027, +U.d.oggi.slice(0, 4));
+    U.sala = { carico: true };
+    P.srv('sala_programma', a).then((x) => { if (U.annoS === a) { U.sala = x; rd(); } }).catch((e) => { U.sala = { errore: e.message }; rd(); });
+  }
+  /** Il gruppo consigliato per ogni nostro turno senza gruppo: chi ha fatto meno pulizie generali nell'anno, poi chi non la fa da più tempo;
+   *  mai (se si può) un gruppo di turno dopo le adunanze di quella settimana. Tiene conto anche dei consigli dei turni prima. */
+  function consigli() {
+    const D = U.d, out = {}, n = {}, ult = {}, G = D.gruppi;
+    const segna = (g, l) => { const k = min(g); n[k] = (n[k] || 0) + 1; ult[k] = l; };
+    D.settimane.forEach((w) => {
+      const l = w.lunedi, e = D.righe[l] || {}, suoi = gruppiGen(e);
+      if (suoi.length) return suoi.forEach((g) => segna(g, l));
+      if (!nostro(l) || nostro(l).data < D.oggi || !G.length) return;
+      const v = G.filter((g) => !ha(e, g)), scelta = (v.length ? v : G).slice().sort((a, b) => (n[min(a)] || 0) - (n[min(b)] || 0) || String(ult[min(a)] || '').localeCompare(String(ult[min(b)] || '')) || a.localeCompare(b, 'it'))[0];
+      out[l] = scelta; segna(scelta, l);
+    });
+    return out;
+  }
+  function vistaSala() {
+    const D = U.d, C = consigli(), L = Object.keys(D.sala.nostri).filter((l) => D.settimane.some((w) => w.lunedi === l)).sort();
+    let h = '<section class="ps-box"><h3>I nostri turni · ' + D.anno + '/' + (D.anno + 1) + '</h3><p class="rp-aiuto">La data viene da sola dalla rotazione qui sotto e compare anche nel programma pulizie, nella turnazione reparti e nelle immagini WhatsApp. Tu scegli il gruppo. Per due gruppi insieme scrivi «Agnello + Muto».</p>' +
+      (Object.keys(C).length > 1 ? '<div class="rg"><button class="btn small" data-pu="consigli" style="background:#A86F00;border-color:#A86F00">Usa tutti i gruppi consigliati</button></div>' : '') + '<div class="ps-nostri">';
+    L.forEach((l) => {
+      const t = D.sala.nostri[l], e = D.righe[l] || {}, w = D.settimane.find((x) => x.lunedi === l), sov = gruppiGen(e).filter((g) => ha(e, g));
+      h += '<div class="ps-n' + (t.data < D.oggi ? ' pass' : '') + '"><div class="ps-d"><b>' + dataIt(t.data) + '</b><span>' + LAVORI[t.l][0] + '</span></div>' +
+        '<label>Gruppo<input list="puGruppi" data-pu="f" data-l="' + l + '" data-c="gg" value="' + esc(e.gg || '') + '" placeholder="Da scegliere"></label>' +
+        '<label>Ora<input type="time" data-pu="f" data-l="' + l + '" data-c="go" value="' + esc(e.go || '') + '"></label>' +
+        '<label>Coordinatore' + selPersona(w, 'gc', e.gc, 'coord') + '</label>' +
+        '<p>Dopo le adunanze quella settimana: <b>' + esc(gruppiDi(e).join(' + ') || '—') + '</b></p>' +
+        (C[l] ? '<p class="cons">Consigliato: <b>' + esc(C[l]) + '</b> <button class="btn small soft" data-pu="consiglio" data-l="' + l + '" data-v="' + esc(C[l]) + '">Usa</button></p>' : '') +
+        (sov.length ? '<p class="cons">⚠ ' + esc(sov.join(' e ')) + ' pulisce già dopo le adunanze in quella settimana.</p>' : '') + '</div>';
+    });
+    h += (L.length ? '' : '<p class="nota">Nessun turno in questo anno teocratico.</p>') + '</div><datalist id="puGruppi">' + D.gruppi.map((g) => '<option value="' + esc(g) + '">').join('') + '</datalist><span class="rp-salvo" id="puSalvo"></span></section>';
+    if (!U.sala) caricaSala();
+    const X = U.sala;
+    if (X.carico) return h + '<p class="nota">Carico la rotazione…</p>';
+    if (X.errore) return h + '<p class="pu-av no">' + esc(X.errore) + '</p>';
+    h += '<section class="ps-box"><div class="pu-bar" style="margin:0"><span class="pu-anno"><button data-pu="annoS" data-v="-1" aria-label="Anno prima">‹</button>' + X.anno + '<button data-pu="annoS" data-v="1" aria-label="Anno dopo">›</button></span><h3>Rotazione delle congregazioni</h3>' +
+      '<button class="btn soft" data-pu="foglioS">' + (U.fogliaS ? 'Torna ai turni' : 'Foglio A4') + '</button>' + (U.fogliaS ? '<span class="pu-seg"><button data-pu="tipoS" data-v="0" class="' + (U.dettS ? '' : 'on') + '">Tutto l\'anno</button><button data-pu="tipoS" data-v="1" class="' + (U.dettS ? 'on' : '') + '">Dettagliato</button></span><button class="btn" data-pu="pdfS" style="background:#A86F00;border-color:#A86F00">Prepara PDF</button>' : '') + '</div>';
+    if (U.fogliaS) return h + '<div class="rp-anteprima pu4"><div class="pgm-fit"><div class="pgm-scale" id="psScale">' + (U.dettS ? P.fogli.salaDett(X) : P.fogli.sala(X)) + '</div></div></div></section>';
+    h += '<p class="rp-aiuto">Ordine fisso: <b>' + esc(X.cong.join(' · ')) + '</b>. Se un sabato non si pulisce, il turno passa al sabato dopo e gli altri scorrono da soli.</p><div class="ps-anno">';
+    MESI.forEach((m, i) => {
+      h += '<div class="ps-m"><h4>' + m + '</h4>' + X.turni.filter((t) => +t.sab.slice(5, 7) - 1 === i).map((t) => {
+        const fatto = t.sab < X.oggi, ev = X.eventi[t.sab];
+        return '<div class="ps-t' + (t.salta ? ' via' : '') + (t.c === X.nostra ? ' noi' : '') + (fatto ? ' pass' : '') + '"' + (t.salta ? '' : ' style="--c:' + tinta(X, t.c) + '"') + '><span class="q">' + +(t.data || t.sab).slice(8) + '<small>' + GG[dow(t.data || t.sab)] + '</small></span>' +
+          '<span class="t"><b>' + esc(t.salta || t.c) + '</b><small>' + (t.salta ? 'Nessuna pulizia' : LAVORI[t.l][0]) + (t.cambio ? ' · cambiato a mano' : '') + '</small>' + (ev && !t.salta ? '<small class="no">⚠ ' + esc(ev) + ': si pulisce?</small>' : '') + '</span>' +
+          (fatto ? '' : '<button data-pu="apriS" data-v="' + t.sab + '" aria-expanded="' + (U.apri === t.sab) + '" aria-label="Modifica il turno del ' + +t.sab.slice(8) + ' ' + m + '">Modifica</button>') + '</div>' + (U.apri === t.sab ? modificaSala(X, t) : '');
+      }).join('') + '</div>';
+    });
+    return h + '</div></section>';
+  }
+  function modificaSala(X, t) {
+    const lun = piu(t.sab, -5);
+    return '<div class="ps-mod"><div><b>Nessuna pulizia</b><div class="rg"><input type="text" id="psMotivo" value="' + esc(t.salta || '') + '" placeholder="Motivo (es. Assemblea)" aria-label="Motivo"><button class="btn small" data-pu="saltaS" data-v="' + t.sab + '">Salta questo sabato</button></div><small>I turni dopo scorrono di una settimana.</small></div>' +
+      (t.salta ? '' : '<div><b>Solo questa settimana</b><div class="rg"><select id="psCong" aria-label="Congregazione">' + X.cong.map((c) => '<option' + (c === t.c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select><input type="date" id="psData" aria-label="Giorno" min="' + lun + '" max="' + piu(t.sab, 1) + '" value="' + t.data + '"><button class="btn small" data-pu="cambiaS" data-v="' + t.sab + '" data-c="' + esc(t.c) + '">Salva</button></div><small>Un\'altra congregazione o un altro giorno: la rotazione non si sposta.</small></div>') +
+      (t.salta || t.cambio ? '<div><button class="btn small soft" data-pu="normaleS" data-v="' + t.sab + '">Torna alla rotazione normale</button></div>' : '') + '</div>';
+  }
+  function salvaSala(sab, cosa, v) {
+    return P.srv('sala_salva', U.annoS, sab, cosa, v).then((x) => { P.pulizieCambiate = true; U.sala = x; U.apri = ''; return P.srv('pulizie', U.anno); }).then((d) => { U.d = d; U.pub = null; P.toast('Salvato'); rd(); }).catch((e) => P.toast(e.message, true));
+  }
+
   /* ── foglio A4 ── */
   P.fogli = P.fogli || {};
   P.fogli.pulizie = function (D) {
@@ -206,7 +308,7 @@
     const righe = D.settimane.map((w) => {
       const l = w.lunedi, m = +l.slice(5, 7) - 1, nuovo = m !== mp; mp = m;
       const e = D.righe[l] || {};
-      const gen = e.gg || e.gd || e.gc ? [e.gg, e.gd ? GG[dow(e.gd)] + ' ' + +e.gd.slice(8) : '', nomePers(D, e.gc, true)].filter(Boolean).join(' · ') : '';
+      const gd = dataGen(D, l), gen = e.gg || gd || e.gc ? [e.gg, gd ? GG[dow(gd)] + ' ' + +gd.slice(8) : '', nomePers(D, e.gc, true)].filter(Boolean).join(' · ') : '';
       const c = ['I', 'F'].map((t) => nomePers(D, chiA(e, 'c', t), true)), rr = ['I', 'F'].map((t) => nomePers(D, chiA(e, 'r', t), true)), rif = rr[0] === rr[1] ? rr[0] : rr.filter(Boolean).join(' / ');
       const vuota = !e.g && !c[0] && !c[1] && !rif && !gen;
       return '<tr class="' + (nuovo ? 'm' : '') + '"><td class="mese">' + (nuovo ? MESI[m] : '') + '</td><td>' + dm(l) + ' – ' + dm(w.al) + '</td>' +
@@ -219,6 +321,25 @@
       '<table><colgroup><col style="width:66px"><col style="width:72px"><col style="width:126px"><col style="width:83px"><col style="width:83px"><col style="width:83px"><col><col style="width:56px"></colgroup>' +
       '<thead><tr><th>Mese</th><th>Settimana</th><th>Gruppi</th><th>Coord. infrasett.</th><th>Coord. fine sett.</th><th>Referente</th><th class="gen">Pulizia generale</th><th>Note</th></tr></thead><tbody>' + righe + '</tbody></table>' +
       '<footer class="pf"><span><b>Programma pulizie</b> · dopo le adunanze e pulizia generale</span><span>pulpgm' + String(D.anno).slice(2) + String(D.anno + 1).slice(2) + '</span></footer></article>';
+  };
+  /** Il foglio per la tabella informazioni: tutto l'anno delle cinque congregazioni in un A4. */
+  P.fogli.sala = function (X) {
+    return '<article class="pgm sala pgm-print"><header><div><div class="k">Congregazioni di Pianura</div><div class="gold"></div><h1>Pulizia generale<br>della Sala del Regno</h1></div><div class="y">' + X.anno + '</div></header>' +
+      '<div class="leg">' + LAVORI.map((x, i) => '<div>' + ico(i) + '<p><b>' + x[0] + '</b><span>' + x[1] + '</span></p></div>').join('') + '</div><main>' +
+      MESI.map((m, i) => '<section><h2>' + m + '</h2>' + X.turni.filter((t) => +t.sab.slice(5, 7) - 1 === i).map((t) => (t.salta ?
+        '<div class="t ev"><div class="d"><small>sab</small>' + +t.sab.slice(8) + '</div><div><b>' + esc(t.salta) + '</b><span>Nessuna pulizia</span></div></div>' :
+        '<div class="t" style="--c:' + tinta(X, t.c) + '"><div class="d"><small>' + GG[dow(t.data)] + '</small>' + +t.data.slice(8) + '</div><div><b>' + esc(t.c) + '</b><span>' + LAVORI[t.l][0] + '</span></div>' + ico(t.l) + '</div>')).join('') + '</section>').join('') +
+      '</main><footer><span>I turni seguono sempre lo stesso ordine: <b>' + esc(X.cong.join(' · ')) + '</b></span><span>khgcpgm' + String(X.anno).slice(2) + '-I</span></footer></article>';
+  };
+  /** Il foglio dettagliato: quattro pagine, un trimestre per pagina, con i lavori delle schede E-2 ed E-3 per ogni sabato. */
+  const E2 = [['Bagni', 'Auditorium', 'Seconda sala', 'Sala multifunzione', 'Podio'], ['Bagni', 'Deposito pulizie'], ['Bagni', 'Acustica']];
+  P.fogli.salaDett = function (X) {
+    return [0, 1, 2, 3].map((q) => '<article class="pgm sala dett pgm-print"><header><div><div class="k">Congregazioni di Pianura</div><div class="gold"></div><h1>Pulizia generale<br>della Sala del Regno</h1></div><div class="y">' + X.anno + '<small>' + MESI[q * 3] + ' – ' + MESI[q * 3 + 2] + '</small></div></header><main>' +
+      [0, 1, 2].map((j) => { const m = q * 3 + j; return '<section><h2>' + MESI[m] + '</h2><div class="cc">' + X.turni.filter((t) => +t.sab.slice(5, 7) - 1 === m).map((t) => (t.salta ?
+        '<div class="c no"><div class="h"><small>Sabato</small>' + +t.sab.slice(8) + '</div><b>' + esc(t.salta) + '</b><p>La Sala non si usa: nessuna pulizia</p></div>' :
+        '<div class="c" style="--c:' + tinta(X, t.c) + '"><div class="h"><small>' + ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'][dow(t.data)] + '</small>' + +t.data.slice(8) + '</div><b>' + esc(t.c) + '</b><h3>Scheda E-2</h3><h4>Pulizie settimanali</h4><ul>' + E2[t.l].map((x) => '<li>' + x + '</li>').join('') + '</ul>' +
+          (t.l === 2 ? '<div class="e3"><h3>Scheda E-3</h3><h4>Pulizie mensili</h4></div>' : '') + '</div>')).join('') + '</div></section>'; }).join('') +
+      '</main><footer><span>I turni seguono sempre lo stesso ordine: <b>' + esc(X.cong.join(' · ')) + '</b></span><span>khgcpgm' + String(X.anno).slice(2) + '-I · ' + (q + 1) + '/4</span></footer></article>').join('');
   };
   function adatta() {
     document.querySelectorAll('.pu4 .pgm-fit').forEach((fit) => {
@@ -235,6 +356,7 @@
     const el = document.getElementById('puSalvo');
     if (el) { el.textContent = 'Salvo…'; el.className = 'rp-salvo'; }
     return P.srv('salvaPulizia', U.anno, l, U.d.righe[l] || {}).then((r) => {
+      P.pulizieCambiate = true; // la turnazione già aperta si ricarica quando ci si torna
       if (Object.keys(r).length) U.d.righe[l] = r; else delete U.d.righe[l];
       if (U.pub && U.pub.pubblicato) U.pub.cambiato = true;
       const e2 = document.getElementById('puSalvo'); if (e2) { e2.textContent = 'Salvato'; e2.className = 'rp-salvo ok'; }
@@ -342,7 +464,7 @@
       (ignoti.length ? '<p class="pu-av">Non ' + (ignoti.length > 1 ? 'sono' : 'è') + ' in anagrafica: <b>' + esc(ignoti.join(', ')) + '</b>. La turnazione dei gruppi funziona lo stesso. Per sapere chi è di turno serve che i fratelli abbiano quel gruppo in anagrafica.</p>' : '');
     h += '</div><div class="rg"><button class="btn" data-pt="calcola" style="background:#A86F00;border-color:#A86F00">' + (T.ris ? 'Ricalcola' : 'Mostra l\'anteprima') + '</button>' + (T.ris ? '<button class="btn soft" data-pt="altra">Un\'altra proposta</button>' : '') + '</div>';
     if (T.ris) h += anteprima();
-    const usati = []; D.settimane.forEach((w) => { if (w.al >= D.oggi) gruppiDi(D.righe[w.lunedi]).concat((D.righe[w.lunedi] || {}).gg || []).forEach((g) => { if (usati.indexOf(g) < 0) usati.push(g); }); });
+    const usati = []; D.settimane.forEach((w) => { if (w.al >= D.oggi) gruppiDi(D.righe[w.lunedi]).concat(gruppiGen(D.righe[w.lunedi])).forEach((g) => { if (usati.indexOf(g) < 0) usati.push(g); }); });
     if (usati.length) h += '<details class="pu-sez"><summary style="cursor:pointer;font-weight:600;color:#7A5200">Un gruppo ha cambiato nome?</summary><div class="rg" style="margin-top:8px"><select id="puDa">' + usati.sort((a, b) => a.localeCompare(b, 'it')).map((g) => '<option>' + esc(g) + '</option>').join('') + '</select><span>diventa</span><input type="text" id="puA" list="puGruppi" placeholder="Nuovo nome"><button class="btn small" data-pt="rinomina">Cambia nel programma</button></div><p class="rp-aiuto">Cambia il nome nelle settimane da oggi in poi: la turnazione resta la stessa.</p></details>';
     return h + '</div>';
   }
@@ -369,7 +491,7 @@
   }
   /** Manda al server solo i campi che cambiano (le note e la pulizia generale restano com'erano). */
   function applica(righe, imp, messaggio) {
-    return P.srv('pu_applica', U.anno, righe, imp || null).then((x) => { U.d.righe = x.righe; U.d.imp = x.imp; const l = U.tz && U.tz.dal; U.tz = null; if (U.pub && U.pub.pubblicato) U.pub.cambiato = true; rd(); P.toast(messaggio);
+    return P.srv('pu_applica', U.anno, righe, imp || null).then((x) => { P.pulizieCambiate = true; U.d.righe = x.righe; U.d.imp = x.imp; const l = U.tz && U.tz.dal; U.tz = null; if (U.pub && U.pub.pubblicato) U.pub.cambiato = true; rd(); P.toast(messaggio);
       const q = l && document.querySelector('.pu-t [data-l="' + l + '"]'); if (q) q.scrollIntoView({ block: 'center' }); });
   }
   P.app.addEventListener('click', (ev) => {
@@ -401,7 +523,7 @@
     if (k === 'rinomina') {
       const da = document.getElementById('puDa').value, a = document.getElementById('puA').value.trim(), out = {};
       if (!a || min(a) === min(da)) return P.toast('Scrivi il nuovo nome', true);
-      U.d.settimane.forEach((w) => { if (w.al < U.d.oggi) return; const e = U.d.righe[w.lunedi] || {}, o = {}; ['g', 'g2', 'gg'].forEach((f) => { if (min(e[f]) === min(da)) o[f] = a; }); if (Object.keys(o).length) out[w.lunedi] = o; });
+      U.d.settimane.forEach((w) => { if (w.al < U.d.oggi) return; const e = U.d.righe[w.lunedi] || {}, o = {}; ['g', 'g2'].forEach((f) => { if (min(e[f]) === min(da)) o[f] = a; }); if (gruppiGen(e).some((g) => min(g) === min(da))) o.gg = gruppiGen(e).map((g) => (min(g) === min(da) ? a : g)).join(' + '); if (Object.keys(o).length) out[w.lunedi] = o; });
       if (Object.keys(out).some((l) => { const e = Object.assign({}, U.d.righe[l], out[l]); return e.g2 && min(e.g) === min(e.g2); })) return P.toast('«' + a + '» è già un altro gruppo della turnazione', true);
       if (!confirm('«' + da + '» diventa «' + a + '» in ' + Object.keys(out).length + ' settimane?')) return;
       u.disabled = true;
@@ -431,14 +553,29 @@
     const u = e.target.closest('[data-pu]');
     if (!u || u.tagName === 'SELECT' || u.tagName === 'INPUT') return;
     const k = u.dataset.pu;
+    if (k === 'scheda') { U.scheda = u.dataset.v; U.apri = ''; return rd(); }
+    if (k === 'annoS') { const a = U.annoS + Number(u.dataset.v); if (a < 2026 || a > 2040) return; U.annoS = a; U.sala = null; U.apri = ''; return rd(); }
+    if (k === 'foglioS') { U.fogliaS = !U.fogliaS; return rd(); }
+    if (k === 'tipoS') { U.dettS = u.dataset.v === '1'; return rd(); }
+    if (k === 'apriS') { U.apri = U.apri === u.dataset.v ? '' : u.dataset.v; return rd(); }
+    if (k === 'saltaS') { const m = document.getElementById('psMotivo').value.trim(); if (!m) return P.toast('Scrivi il motivo', true); u.disabled = true; return salvaSala(u.dataset.v, 'salta', m).then(rd); }
+    if (k === 'normaleS') { u.disabled = true; return salvaSala(u.dataset.v, 'normale').then(rd); }
+    if (k === 'cambiaS') { const c = document.getElementById('psCong').value, d = document.getElementById('psData').value, x = U.sala.turni.find((t) => t.sab === u.dataset.v); u.disabled = true;
+      return salvaSala(u.dataset.v, 'cambia', { c: c !== u.dataset.c || x.cambio ? c : '', d: d }).then(rd); }
+    if (k === 'consiglio') { u.disabled = true; return imposta(u.dataset.l, 'gg', u.dataset.v).then(rd); }
+    if (k === 'consigli') {
+      const C = consigli(), out = {}; Object.keys(C).forEach((l) => { out[l] = { gg: C[l] }; });
+      if (!confirm('Scrivo il gruppo consigliato in ' + Object.keys(C).length + ' turni? Quelli già scelti restano.')) return;
+      u.disabled = true; return applica(out, null, 'Gruppi salvati').catch((e) => { u.disabled = false; P.toast(e.message, true); });
+    }
     if (k === 'anno') { U.anno += Number(u.dataset.v); U.d = null; U.tz = null; return P.disegna(); }
     if (k === 'foglio') { U.foglio = !U.foglio; return P.disegna(); }
-    if (k === 'pdf') {
+    if (k === 'pdf' || k === 'pdfS') {
       // PDF diretto (niente finestra di stampa: niente link del portale a piè di pagina)
-      const el = document.querySelector('#puScale .pgm-print');
-      if (!el) return;
+      const el = [...document.querySelectorAll((k === 'pdf' ? '#puScale' : '#psScale') + ' .pgm-print')];
+      if (!el.length) return;
       P.toast('Preparo il PDF…');
-      return (window.PdfPortale ? Promise.resolve() : P.carica('pdf.js')).then(() => window.PdfPortale.salva([el], 'Programma pulizie ' + U.anno + '-' + (U.anno + 1)))
+      return (window.PdfPortale ? Promise.resolve() : P.carica('pdf.js')).then(() => window.PdfPortale.salva(el, k === 'pdf' ? 'Programma pulizie ' + U.anno + '-' + (U.anno + 1) : 'Pulizia generale Sala del Regno ' + U.annoS + (U.dettS ? ' - dettagliato' : '')))
         .catch((e) => P.toast('PDF non riuscito: ' + e.message, true));
     }
     if (k === 'pubblica') {
