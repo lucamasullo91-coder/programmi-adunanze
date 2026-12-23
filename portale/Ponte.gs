@@ -89,6 +89,7 @@ function eliminaSondaggio(...a) { return F_('eliminaSondaggio', a); }
 function invio(...a) { return F_('invio', a); }
 function risultati(...a) { return F_('risultati', a); }
 function reparti(...a) { return F_('reparti', a); }
+function rep_badge(...a) { return F_('rep_badge', a); }
 function salvaReparti(...a) { return F_('salvaReparti', a); }
 function aggiungiAlias(...a) { return F_('aggiungiAlias', a); }
 function cambiaComitiva(...a) { return F_('cambiaComitiva', a); }
