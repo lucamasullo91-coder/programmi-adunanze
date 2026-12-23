@@ -5,6 +5,7 @@ import { MESI_IT } from "../tipi";
 import { srcIcona } from "../icone";
 import type { Blocco, Modello, Nome } from "./immagine";
 import { COLORE_AV } from "./programma";
+import type { SalaWA } from "./sala";
 
 export type NomeWA = { v: string; nome?: string; cognome?: string } | null;
 export type AdWA = { tipo: "INFRA" | "FINE"; data: string; ora: string; av?: [string, NomeWA][]; usc?: [string, NomeWA][]; let?: [string, NomeWA][] };
@@ -20,7 +21,7 @@ export type PulG = {
   ref: NomeWA;
   generale: { data: string; ora: string; coord: NomeWA; ref: NomeWA } | null;
 };
-export type SettWA = { lunedi: string; al: string; adunanze: AdWA[]; pul?: PulWA; pulG?: PulG[]; pubblicato?: string; quando?: string; colori?: { infra?: string; fine?: string } };
+export type SettWA = { lunedi: string; al: string; adunanze: AdWA[]; pul?: PulWA; pulG?: PulG[]; sala?: SalaWA; pubblicato?: string; quando?: string; colori?: { infra?: string; fine?: string } };
 export type Vede = {
   comp: string | null;
   pres: boolean;
