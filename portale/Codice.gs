@@ -1775,7 +1775,8 @@ function salvaComitive(k, mese, stato) {
   const ass = {}; Object.keys(stato.assegnati || {}).forEach((c) => { if (ids[stato.assegnati[c]]) ass[c] = stato.assegnati[c]; });
   const imp = stato.impostazioni || {};
   const pulito = { assegnati: ass, nascoste: stato.nascoste || {}, note: stato.note || {}, domeniche: stato.domeniche || {},
-    impostazioni: { sorvegliante: String(imp.sorvegliante || '').slice(0, 80), assistenti: String(imp.assistenti || '').slice(0, 120), domeniche: String(imp.domeniche || '').slice(0, 80), layout: imp.layout || {} } };
+    impostazioni: { sorvegliante: String(imp.sorvegliante || '').slice(0, 80), assistenti: String(imp.assistenti || '').slice(0, 120), domeniche: String(imp.domeniche || '').slice(0, 80), layout: imp.layout || {},
+      impaginazione: ['riquadri', 'gruppiSett', 'settimane'].indexOf(imp.impaginazione) >= 0 ? imp.impaginazione : '' } };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { scriviImpostazione_('comitive:' + mese, pulito); } finally { lock.releaseLock(); }
   registroUnaVolta_(io, 'comitive', 'programma comitive di ' + nomeMese_(mese) + ' modificato');

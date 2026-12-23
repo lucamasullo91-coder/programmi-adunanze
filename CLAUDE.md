@@ -175,6 +175,12 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
   Generale: gruppi per data con il conduttore. Tabella informazioni: gruppi sempre nello stesso ordine (alfabetico) e i gruppi in grande al posto del
   conduttore. Personale: «Quando sono in programma» accanto al titolo (quadratino col giorno, ora grande, CONGREGAZIONE o i gruppi, luogo) e le sue comitive
   in giallo. Tutto in un A4: con 5 settimane la classe `w5` compatta le misure.
+- **Impaginazione del foglio comitive** (`impostazioni.impaginazione` del mese, scelta nella scheda Foglio A4; `impaginazione()` in foglio-comitive.js):
+  `riquadri` (predefinita dal 2027: sopra la fascia oro «Comitive di congregazione» con settimana tipo e tutte le settimane, sotto la fascia viola
+  «Comitive dei gruppi di servizio» con un riquadro per gruppo sulle stesse colonne: ora e luogo più frequenti in testa, poi le date; nominati: accanto a ogni
+  data chi conduce, e una riga piccola solo se cambia ora/luogo o se il gruppo è unito ad altri («con Ciotola»); tabella informazioni: solo i quadratini
+  delle date, bordino oro su quelle diverse e sotto la nota; personale: le sue righe in giallo), `gruppiSett` (stesso ordine, gruppi settimana per settimana),
+  `settimane` (ogni settimana congregazione e gruppi insieme; predefinita prima del 2027). Classe `tp` = misure compatte per stare in un A4.
 - **Piè di pagina del foglio comitive**: sorvegliante del servizio e assistenti si leggono da Ruoli e gruppi (`sorveglianteServizio_`,
   nomi «P. Guerrazzi»); quelli scritti nelle impostazioni del foglio valgono solo se in Ruoli e gruppi manca. Nella sigla a destra
   (es. «nptfsmpropgm2701-I», I = italiano) le 4 cifre prima del trattino finale seguono da sole anno e mese del foglio (oppure `{aamm}`).
