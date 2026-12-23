@@ -633,3 +633,4 @@
 .cm4 .pgm.c27.w5 .gr{grid-template-columns:30px minmax(0,1fr)}
 .cm4 .pgm.c27 .gb > .gbd:last-child{flex:1}
 .cm4 .pgm.c27 .gr .who .mt{text-overflow:clip}
+.cm4 .pgm.c27 .mio .x .lq{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.1}
