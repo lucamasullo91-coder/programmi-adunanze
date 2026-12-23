@@ -522,7 +522,7 @@
   const SCOPA = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 3.5 13 11"/><path d="M10.2 9.2 15.4 12.8 13.6 15.3 8.4 11.7Z" fill="#fff"/><path d="M8.4 11.7 5 18.2c-.3.6.1 1.3.8 1.3h6.1c.4 0 .8-.2 1-.6l.7-3.6"/><path d="M8.6 19.4l1.6-4M11.2 19.4l1-3.2"/></svg>';
   function boxGenerale(g) {
     return '<div class="pg3"><div class="tt"><span class="ico">' + SCOPA + '</span><b>Pulizia generale</b></div>' +
-      '<div class="due"><div class="dt"><small>Quando</small><strong>' + (g.data ? lungo(g.data) : 'Da definire') + '</strong></div><div><small>Gruppo</small><strong>' + esc(g.gruppo || '—') + '</strong></div></div>' +
+      '<div class="due"><div class="dt"><small>Quando</small><strong>' + (g.data ? lungo(g.data) : 'Da definire') + '</strong></div><div><small>' + (/\+/.test(g.gruppo || '') ? 'Gruppi' : 'Gruppo') + '</small><strong' + (/\+/.test(g.gruppo || '') ? ' style="font-size:11px;letter-spacing:-.01em;line-height:1.45"' : '') + '>' + esc(g.gruppo || 'Da scegliere') + '</strong></div></div>' +
       '<div class="ft"><span>Coordinatore <b>' + esc(sigla(g.coord) || '—') + '</b></span>' + (g.ref ? '<span>Referente <b>' + esc(sigla(g.ref)) + '</b></span>' : '') + '</div></div>';
   }
   function lato(chi, gen, ads) {
