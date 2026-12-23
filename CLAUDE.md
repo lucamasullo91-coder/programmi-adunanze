@@ -131,6 +131,9 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 - Assenze anche come periodo "dal… al…", con calcolo automatico delle adunanze saltate.
 - Calendario: richiesta disponibilità il 10, promemoria il 17, scadenza il 20, proposta il 21, foglio entro il 25.
 
+- **Badge degli uscieri** (scheda «Badge», `badge.js`, Impostazione `badge:uscieri`): uno per compito, mai per persona. Grafica approvata il 23 dic 2026: congregazione in maiuscolo
+  spaziato con filetto oro, USCIERE grande, fascia colorata in basso con icona e compito. Misura e copie si scelgono nella scheda; foglio A4 a grandezza reale.
+
 ### Pulizie
 - Si compilano solo nel Programma pulizie (Luca e il coordinatore del reparto Pulizie). La turnazione le mostra e la proposta le rispetta.
 - **Due gruppi insieme (dal 4 gennaio 2027):** ogni riga ha `g` e `g2`; altrove (turnazione, fogli) il testo è «A + B» (`gruppiPulTesto_`).

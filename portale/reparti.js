@@ -151,11 +151,12 @@
     if (mesi.indexOf(R.mese) < 0) mesi.push(R.mese);
     h += '<div class="rp-bar"><select data-rp="mese">' + mesi.map((m) => '<option value="' + m + '"' + (m === R.mese ? ' selected' : '') + '>' + P.cap(nomeMese(m)) + '</option>').join('') + '</select>' +
       pubblicazione() + '<span class="rp-salvo" id="rpSalvo">' + esc(R.salvo) + '</span></div>';
-    h += '<div class="rp-tabs">' + [['turni', 'Turni'], ['assenze', 'Assenze e parti'], ['pulizie', 'Pulizie'], ['foglio', 'Foglio A4']].map((t) =>
+    h += '<div class="rp-tabs">' + [['turni', 'Turni'], ['assenze', 'Assenze e parti'], ['pulizie', 'Pulizie'], ['foglio', 'Foglio A4']].concat(P.badge ? [['badge', 'Badge']] : []).map((t) =>
       '<button data-rp="tab" data-v="' + t[0] + '" class="' + (R.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>';
     if (R.tab === 'assenze') return h + vistaAssenze();
     if (R.tab === 'pulizie') return h + vistaPulizie();
     if (R.tab === 'foglio') return h + vistaFoglio();
+    if (R.tab === 'badge' && P.badge) return h + P.badge.vista();
     return h + vistaTurni();
   };
 
