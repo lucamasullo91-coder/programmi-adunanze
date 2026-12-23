@@ -10,6 +10,7 @@ import type { Carta, Foglio } from "../tipi";
 import { ALTEZZA, Immagine, LARGHEZZA, pngDi, type Modello } from "./immagine";
 import { PannelloWhatsApp } from "./Pannello";
 import { chiaveAd, giornoIt, intervallo, modelliReparti, quandoSett, type ConfRep, type Rep, type SettWA, type Vede } from "./reparti";
+import { DIM_SALA, DiapositivaSala, pngSala } from "./sala";
 import { DIM_GRUPPO, ImmagineGruppo, chiaveGruppo, didascaliaGruppo, pngGruppo, type TipoG } from "./gruppo";
 
 /** What the saved PNG files of a week depend on (the group images only when there are some: old weeks keep their signature). */
@@ -48,6 +49,11 @@ async function pngG(el: HTMLElement, t: TipoG) {
   const { toPng } = await import("../vendor/html-to-image/index.js");
   const css = await cssCaratteri(["fira"]);
   return pngGruppo(el, t, toPng as never, css || undefined);
+}
+async function pngS(el: HTMLElement) {
+  const { toPng } = await import("../vendor/html-to-image/index.js");
+  const css = await cssCaratteri(["fira"]);
+  return pngSala(el, toPng as never, css || undefined);
 }
 /** Copies a text, also inside the portal frame (where the clipboard may be blocked). */
 async function copia(testo: string) {
@@ -100,6 +106,8 @@ export function ProntoWhatsApp(p: Props) {
   const firma = rep ? firmaSett(rep, modelli) : "";
   const nodiG = useRef(new Map<string, HTMLDivElement>());
   const [grandeG, setGrandeG] = useState<{ k: string; t: TipoG } | null>(null);
+  const nodiS = useRef(new Map<string, HTMLDivElement>());
+  const [grandeS, setGrandeS] = useState<"" | "INFRA" | "FINE">("");
   const [copiata, setCopiata] = useState("");
 
   async function scarica(chiavi: string[], id: string) {
@@ -108,6 +116,12 @@ export function ProntoWhatsApp(p: Props) {
       const files: File[] = [];
       for (const k of chiavi) {
         const g = /^pul([AC])\|/.exec(k);
+        if (k.startsWith("sala|")) {
+          const n = nodiS.current.get(k);
+          const data = rep?.sala?.adunanze.find((a) => "sala|" + a.tipo === k)?.data ?? "";
+          if (n) files.push(new File([await (await fetch(await pngS(n))).blob()], `${data.replace(/-/g, "")} Pulizia della Sala.png`, { type: "image/png" }));
+          continue;
+        }
         const el = g ? nodiG.current.get(k) : nodi.current.get(k);
         if ((!g && !modelli[k]) || !el) continue;
         const b = await (await fetch(g ? await pngG(el, g[1] as TipoG) : await png(el))).blob();
@@ -259,6 +273,13 @@ export function ProntoWhatsApp(p: Props) {
           </ScalataG>
         </div>
       )}
+      {grandeS && rep?.sala && (
+        <div className="pa-fin wa-zoom" onClick={() => setGrandeS("")}>
+          <ScalataG className="wa-gzoom S" w={DIM_SALA.w}>
+            <DiapositivaSala s={rep.sala} tipo={grandeS} cong={cong} />
+          </ScalataG>
+        </div>
+      )}
       {modelli.pul && (
         <>
           <h2 className="wa-h">Pulizie della settimana</h2>
@@ -268,13 +289,15 @@ export function ProntoWhatsApp(p: Props) {
       {tipi.map((t) => {
         const a = adDi(t);
         const chiavi = a ? (["av", "usc", "let"] as Rep[]).map((k) => chiaveAd(a, k)) : [];
-        const qualcosa = vedeAd || chiavi.some((k) => modelli[k]);
+        const sala = rep?.sala?.adunanze.some((x) => x.tipo === t) ? rep.sala : null;
+        const dataT = a?.data ?? sala?.adunanze.find((x) => x.tipo === t)?.data;
+        const qualcosa = vedeAd || !!sala || chiavi.some((k) => modelli[k]);
         if (!qualcosa) return null;
         return (
           <section key={t} className="wa-ad">
             <h2 className="wa-h">
               {t === "INFRA" ? "Adunanza infrasettimanale" : "Adunanza del fine settimana"}
-              {a ? ` · ${giornoIt(a.data)}` : ""}
+              {dataT ? ` · ${giornoIt(dataT)}` : ""}
             </h2>
             {vedeAd && (
               <PannelloWhatsApp
@@ -291,6 +314,34 @@ export function ProntoWhatsApp(p: Props) {
               />
             )}
             {a && riquadro("Turnazione reparti", "Pubblicata: confermata in automatico", chiavi, t)}
+            {sala && (
+              <article className="wa-voce ok">
+                <header>
+                  <div>
+                    <b>Pulizie · da proiettare in Sala</b>
+                    <span>Promemoria per la fine dell'adunanza, a schermo intero (1920 × 1080)</span>
+                  </div>
+                </header>
+                <button type="button" className="wa-th" onClick={() => setGrandeS(t)} aria-label="Ingrandisci">
+                  <ScalataG className="wa-gth S" w={DIM_SALA.w}>
+                    <DiapositivaSala
+                      s={sala}
+                      tipo={t}
+                      cong={cong}
+                      rif={(el) => {
+                        if (el) nodiS.current.set("sala|" + t, el);
+                      }}
+                    />
+                  </ScalataG>
+                </button>
+                <div className="pa-azioni">
+                  <span />
+                  <button className="pa-btn sec" disabled={!!lavoro} onClick={() => void scarica(["sala|" + t], "sala|" + t)}>
+                    {lavoro === "sala|" + t ? "Un momento…" : "Scarica"}
+                  </button>
+                </div>
+              </article>
+            )}
           </section>
         );
       })}
@@ -445,7 +496,9 @@ export const CSS_PRONTO = `
 .wa-gth, .wa-gzoom { position: relative; overflow: hidden; border-radius: 8px; border: 1px solid var(--pa-line); background: #fff; }
 .wa-gth.A, .wa-gzoom.A { aspect-ratio: ${DIM_GRUPPO.A.w} / ${DIM_GRUPPO.A.h}; }
 .wa-gth.C, .wa-gzoom.C { aspect-ratio: ${DIM_GRUPPO.C.w} / ${DIM_GRUPPO.C.h}; }
+.wa-gth.S, .wa-gzoom.S { aspect-ratio: ${DIM_SALA.w} / ${DIM_SALA.h}; }
 .wa-gth { width: 100%; }
+.wa-gzoom.S { width: min(96vw, calc(92vh * ${DIM_SALA.w} / ${DIM_SALA.h})); }
 .wa-gzoom.A { width: min(94vw, calc(90vh * ${DIM_GRUPPO.A.w} / ${DIM_GRUPPO.A.h})); }
 .wa-gzoom.C { width: min(94vw, 900px); }
 .wa-gth > div, .wa-gzoom > div { position: absolute; top: 0; left: 0; transform-origin: 0 0; transform: scale(var(--wk)); }

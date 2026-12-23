@@ -131,6 +131,7 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 - Assenze anche come periodo "dal… al…", con calcolo automatico delle adunanze saltate.
 - Calendario: richiesta disponibilità il 10, promemoria il 17, scadenza il 20, proposta il 21, foglio entro il 25.
 
+- **Badge Audio/Video** (stessa scheda, stessa grafica): compiti Podio, Microfonista, Operatore audio, Operatore video (parole scelte da Luca il 24 dic 2026), colori diversi dagli uscieri.
 - **Badge degli uscieri** (scheda «Badge», `badge.js`, Impostazione `badge:uscieri`): uno per compito, mai per persona. Grafica approvata il 23 dic 2026: congregazione in maiuscolo
   spaziato con filetto oro, USCIERE grande, fascia colorata in basso con icona e compito. Misura e copie si scelgono nella scheda; foglio A4 a grandezza reale.
 
@@ -243,6 +244,10 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 - Intestazione come sul programma (tutto maiuscolo), colore dell'adunanza del mese; niente striscia «Reparto …».
 - Uscieri e Audio/Video nell'ordine del programma, ruolo a sinistra e nome per esteso a destra sulla stessa riga.
 - Letteratura e territori nel colore di Efficaci nel ministero, due riquadri grandi con icona (libro, cartina).
+
+### Diapositiva delle pulizie da proiettare in Sala (`src/wa/sala.tsx`)
+- Una per adunanza in «Pronto per WhatsApp», 1920 × 1080, scura; dal programma pulizie pubblicato, altrimenti da quello in preparazione (`salaWA_`). Mai il nome del coordinatore (scelta di Luca, 24 dic 2026).
+- Pulizia generale solo se la data non è già passata a quell'adunanza. Agosto: «Tutta la congregazione». Chi la vede: voce `wa:sala` in «Chi vede cosa» (di base reparti Audio/Video e Pulizie).
 
 ### Espositori (OEM)
 - **Prepara PDF** (come gli altri programmi: fogli A4 di misura fissa → `portale/pdf.js`, poi Invia… / Scarica; uguale da telefono e PC):

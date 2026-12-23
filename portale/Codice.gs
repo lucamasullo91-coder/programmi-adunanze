@@ -1436,7 +1436,7 @@ function rep_badge(k, v) {
   if (!v) return leggiImpostazione_('badge:uscieri', null);
   const n = (x, a, b) => Math.min(b, Math.max(a, Number(x) || 0)), c = v.n || {};
   const d = { w: n(v.w, 40, 190), h: n(v.h, 25, 270), n: {} };
-  ['COORD', 'ING', 'AUD', 'PAR'].forEach((x) => { d.n[x] = Math.round(n(c[x], 0, 20)); });
+  ['COORD', 'ING', 'AUD', 'PAR', 'AV_POD', 'AV_MIC', 'AV_MIX', 'AV_PC'].forEach((x) => { if (x in c) d.n[x] = Math.round(n(c[x], 0, 20)); });
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { scriviImpostazione_('badge:uscieri', d); } finally { lock.releaseLock(); }
   return d;
@@ -2851,6 +2851,7 @@ function vociPortale_() {
     { k: 'wa:rep:usc', g: 'Pronto per WhatsApp', n: 'Reparto Uscieri', d: rep('Uscieri') },
     { k: 'wa:rep:let', g: 'Pronto per WhatsApp', n: 'Reparto Letteratura e territori', d: rep('Letteratura e territori') },
     { k: 'wa:rep:pul', g: 'Pronto per WhatsApp', n: 'Pulizie', d: rep('Pulizie') },
+    { k: 'wa:sala', g: 'Pronto per WhatsApp', n: 'Pulizie · da proiettare in Sala', d: rep('Audio/Video').concat(rep('Pulizie')) },
     { k: 'bc:inf', g: 'Bacheca', n: 'Adunanza infrasettimanale', d: ['tutti'] },
     { k: 'bc:fs', g: 'Bacheca', n: 'Adunanza del fine settimana', d: ['tutti'] },
     { k: 'bc:adrep', g: 'Bacheca', n: 'Adunanze e reparti', d: ['anziani', 'servitori'] },
@@ -3006,9 +3007,9 @@ function waVede_(io) {
   // chi compila un'adunanza vede sempre le sue immagini: le deve confermare
   return { comp: comp, pres: presT.INFRA || presT.FINE || !!comp, presT: presT,
     prove: { INFRA: v('wa:prove:INFRA') || comp === 'inf' || comp === 'tutto', FINE: v('wa:prove:FINE') || comp === 'fs' || comp === 'tutto' },
-    rep: rep, grp: gruppiPulizieVisibili_(io), luca: tutto };
+    rep: rep, sala: v('wa:sala'), grp: gruppiPulizieVisibili_(io), luca: tutto };
 }
-function waQualcosa_(v) { return v.pres || v.prove.INFRA || v.prove.FINE || Object.keys(v.rep).some((k) => v.rep[k]) || !!(v.grp && v.grp.length); }
+function waQualcosa_(v) { return v.pres || v.sala || v.prove.INFRA || v.prove.FINE || Object.keys(v.rep).some((k) => v.rep[k]) || !!(v.grp && v.grp.length); }
 /** Le pulizie di una settimana per ogni gruppo di servizio di turno (immagini A e C per il gruppo). Dal programma pulizie
  *  pubblicato, altrimenti da quello in preparazione (come il messaggio Telegram del lunedì). */
 function pulizieGruppiWA_(lunedi, ads, grp, nome) {
@@ -3027,6 +3028,13 @@ function pulizieGruppiWA_(lunedi, ads, grp, nome) {
       generale: genDi.some((x) => uguale(x, g)) ? { data: e.gd || '', ora: e.go || '', coord: nome(e.gc), ref: nome(e.gr) } : null });
   });
   return out;
+}
+/** La diapositiva da proiettare in Sala a fine adunanza: gruppi di turno e, se quella settimana c'è, la data della pulizia generale.
+ *  Dal programma pulizie pubblicato, altrimenti da quello in preparazione (come le immagini per il gruppo); senza nomi di persone (scelta di Luca). */
+function salaWA_(lunedi, ads) {
+  const e = puliziaSettimana_(lunedi, true) || puliziaSettimana_(lunedi, false), g = gruppiPul_(e);
+  if (!g.length || !ads.length) return null;
+  return { gruppi: g, tutti: /^tutt/i.test(g[0]), adunanze: ads.map((a) => ({ tipo: a.tipo, data: a.data })), generale: e.gd ? { data: e.gd, gruppi: gruppiGen_(e) } : null };
 }
 /** Le turnazioni pubblicate, settimana per settimana, con i nomi interi (per le immagini). */
 function repartiWA_(vede) {
@@ -3066,12 +3074,14 @@ function repartiWA_(vede) {
         if (!s.adunanze.length) s.quando = ads.filter((a) => a.settimana_id === w.lunedi && !a.nessuna).map((a) => a.data + ' ' + (a.ora || '19:30')).sort()[0] || '';
       }
       const adW = ads.filter((a) => a.settimana_id === w.lunedi && !a.nessuna);
+      const sala = vede.sala ? salaWA_(w.lunedi, adW) : null;
+      if (sala) s.sala = sala;
       const pg = pulizieGruppiWA_(w.lunedi, adW, vede.grp, nome);
       if (pg.length) {
         s.pulG = pg;
         if (!s.adunanze.length && !s.quando) s.quando = adW.map((a) => a.data + ' ' + (a.ora || '19:30')).sort()[0] || '';
       }
-      if (s.adunanze.length || s.pul || s.pulG) out[w.lunedi] = s;
+      if (s.adunanze.length || s.pul || s.pulG || s.sala) out[w.lunedi] = s;
     });
   });
   return out;
