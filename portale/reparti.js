@@ -144,7 +144,8 @@
   /* ── vista ── */
   P.viste.reparti = function () {
     const h0 = P.testata('Turnazione reparti', R.d ? esc(R.d.nomeMese) : '', 'home');
-    if (!R.d) { if (!R.carico) carica(R.mese); return h0 + '<p class="nota">Carico i dati del mese (anagrafica, sondaggio, programmi)…</p>'; }
+    if (P.pulizieCambiate && R.d && !R.carico && !/^(Da salvare|Salvo)/.test(R.salvo || '')) R.d = null; // gruppi o pulizia generale cambiati nel Programma pulizie
+    if (!R.d) { P.pulizieCambiate = false; if (!R.carico) carica(R.mese); return h0 + '<p class="nota">Carico i dati del mese (anagrafica, sondaggio, programmi)…</p>'; }
     let h = h0;
     const mesi = [-1, 0, 1, 2].map((n) => meseDopo(R.d.oggi.slice(0, 7), n));
     if (mesi.indexOf(R.mese) < 0) mesi.push(R.mese);
