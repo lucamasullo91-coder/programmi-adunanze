@@ -291,7 +291,7 @@
       (t.salta || t.cambio ? '<div><button class="btn small soft" data-pu="normaleS" data-v="' + t.sab + '">Torna alla rotazione normale</button></div>' : '') + '</div>';
   }
   function salvaSala(sab, cosa, v) {
-    return P.srv('sala_salva', U.annoS, sab, cosa, v).then((x) => { U.sala = x; U.apri = ''; return P.srv('pulizie', U.anno); }).then((d) => { U.d = d; U.pub = null; P.toast('Salvato'); rd(); }).catch((e) => P.toast(e.message, true));
+    return P.srv('sala_salva', U.annoS, sab, cosa, v).then((x) => { P.pulizieCambiate = true; U.sala = x; U.apri = ''; return P.srv('pulizie', U.anno); }).then((d) => { U.d = d; U.pub = null; P.toast('Salvato'); rd(); }).catch((e) => P.toast(e.message, true));
   }
 
   /* ── foglio A4 ── */
