@@ -339,6 +339,7 @@
     const el = document.getElementById('puSalvo');
     if (el) { el.textContent = 'Salvo…'; el.className = 'rp-salvo'; }
     return P.srv('salvaPulizia', U.anno, l, U.d.righe[l] || {}).then((r) => {
+      P.pulizieCambiate = true; // la turnazione già aperta si ricarica quando ci si torna
       if (Object.keys(r).length) U.d.righe[l] = r; else delete U.d.righe[l];
       if (U.pub && U.pub.pubblicato) U.pub.cambiato = true;
       const e2 = document.getElementById('puSalvo'); if (e2) { e2.textContent = 'Salvato'; e2.className = 'rp-salvo ok'; }
@@ -473,7 +474,7 @@
   }
   /** Manda al server solo i campi che cambiano (le note e la pulizia generale restano com'erano). */
   function applica(righe, imp, messaggio) {
-    return P.srv('pu_applica', U.anno, righe, imp || null).then((x) => { U.d.righe = x.righe; U.d.imp = x.imp; const l = U.tz && U.tz.dal; U.tz = null; if (U.pub && U.pub.pubblicato) U.pub.cambiato = true; rd(); P.toast(messaggio);
+    return P.srv('pu_applica', U.anno, righe, imp || null).then((x) => { P.pulizieCambiate = true; U.d.righe = x.righe; U.d.imp = x.imp; const l = U.tz && U.tz.dal; U.tz = null; if (U.pub && U.pub.pubblicato) U.pub.cambiato = true; rd(); P.toast(messaggio);
       const q = l && document.querySelector('.pu-t [data-l="' + l + '"]'); if (q) q.scrollIntoView({ block: 'center' }); });
   }
   P.app.addEventListener('click', (ev) => {
