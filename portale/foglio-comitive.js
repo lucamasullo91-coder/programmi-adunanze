@@ -144,8 +144,18 @@
     info: '<svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><circle cx="7.5" cy="7.5" r="6.6" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="7.5" cy="4.5" r="1" fill="currentColor"/><path d="M7.5 6.7v4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
   };
   const nota27 = (testo, icona) => '<div class="z">' + (ICONE[icona] || '') + '<span>' + esc(testo) + '</span></div>';
+  /** Impaginazione del foglio: «riquadri» (congregazione sopra, sotto un riquadro per gruppo; predefinita dal 2027),
+   *  «gruppiSett» (congregazione sopra, gruppi settimana per settimana), «settimane» (ogni settimana congregazione e gruppi insieme). */
+  const IMPAGINAZIONI = [['riquadri', 'Congregazione sopra · un riquadro per gruppo'], ['gruppiSett', 'Congregazione sopra · gruppi per settimana'], ['settimane', 'Settimana per settimana']];
+  function impaginazione(imp, mese) {
+    imp = imp || {};
+    if (['riquadri', 'gruppiSett', 'settimane'].indexOf(imp.impaginazione) >= 0) return imp.impaginazione;
+    if (imp.ordine === 'tipo') return imp.gruppiVista === 'gruppo' ? 'riquadri' : 'gruppiSett';
+    return String(mese || '') >= '2027-01' ? 'riquadri' : 'settimane';
+  }
   function carta27(D, chi, margini) {
     const M = modello(D), sala = chi === SALA, io = sala ? '' : chi || '';
+    const impag = impaginazione(M.imp, M.mese), perTipo = impag !== 'settimane', perGruppo = impag === 'riquadri';
     const imp = M.imp, piede = M.piede, nomeM = MESI[+M.mese.slice(5, 7) - 1];
     const sv = M.servizio || {};
     const datiPiede = { mese: titolo(nomeM) + ' ' + M.mese.slice(0, 4), aamm: M.mese.slice(2, 4) + M.mese.slice(5, 7), sorvegliante: sv.sorvegliante || imp.sorvegliante, assistenti: sv.sorvegliante ? sv.assistenti : imp.assistenti };
@@ -168,7 +178,7 @@
       .concat(M.slots.filter((s) => s.conduttore === io).map((s) => ({ data: s.data, ora: s.ora, g: gruppiTesto(s.gruppi), luogo: s.luogo })))
       .sort((a, b) => (a.data + ora(a.ora).padStart(5, '0')).localeCompare(b.data + ora(b.ora).padStart(5, '0'))) : [];
     const [cf, cl] = io ? nomeDiviso(io) : ['', ''];
-    let h = '<article class="pgm c27 pgm-print' + (nW >= 5 ? ' w5' : '') + (io ? ' pers' : '') + (imp.ordine === 'tipo' ? ' tp' : '') + '" style="padding:' + (!margini || margini === 'standard' ? '20px 40px 14px' : (MARGINI[margini] || MARGINI.standard).pad) + '">';
+    let h = '<article class="pgm c27 pgm-print' + (nW >= 5 ? ' w5' : '') + (io ? ' pers' : '') + (perTipo ? ' tp' : '') + '" style="padding:' + (!margini || margini === 'standard' ? '20px 40px 14px' : (MARGINI[margini] || MARGINI.standard).pad) + '">';
     const tit = '<div class="ti"><div class="cong">' + esc(M.cong) + '</div><div class="gold"></div><div class="kick">Programma per le</div><h1>Adunanze di servizio</h1><div class="mese">' + nomeM.toUpperCase() + ' ' + M.mese.slice(0, 4) + '</div></div>';
     if (io) {
       h += '<header class="hio">' + tit + '<aside class="mio"><div class="mh"><span>Quando sono in programma</span><span>' + mie.length + ' ' + (mie.length === 1 ? 'comitiva' : 'comitive') + '</span></div><div class="mn">' + esc(cf) + ' <b>' + esc(cl) + '</b></div><div class="ml">' +
@@ -176,12 +186,12 @@
           : '<div class="vuoto">Questo mese non sei in programma.</div>') + '</div></aside></header>';
     } else h += '<header>' + tit + '</header>';
     // settimana tipo
-    h += '<section class="ttipo"><div class="tlab">' + (imp.ordine === 'tipo' ? '<span>Comitive di congregazione</span>' : 'Comitive di congregazione · ogni settimana') + '</div><div class="trow" style="grid-template-columns:repeat(' + nc + ',minmax(0,1fr))">' +
+    h += '<section class="ttipo"><div class="tlab">' + (perTipo ? '<span>Comitive di congregazione</span>' : 'Comitive di congregazione · ogni settimana') + '</div><div class="trow" style="grid-template-columns:repeat(' + nc + ',minmax(0,1fr))">' +
       colonne.map((o) => '<div class="tq"><div class="d">' + GIORNI[o.giorno] + '</div><div class="b"><span class="o">' + esc(ora(o.ora)) + '</span></div>' +
         (o.luogo ? '<div class="lg"><span>' + esc(titolo(o.luogo)) + '</span></div>' : '<div class="lg">' + ICONE.info + '<span>Luogo comunicato di volta in volta</span></div>') +
         (o.etichette || []).map((e) => nota27(e.nome, e.icona)).join('') + '</div>').join('') + '</div></section><div class="body">';
     const grid = '" style="grid-template-columns:repeat(' + nc + ',minmax(0,1fr))">';
-    const perTipo = imp.ordine === 'tipo', congW = [], grW = [];
+    const congW = [], grW = [];
     M.settimane.forEach((s, w) => {
       const us = M.uscite.filter((u) => u.settimana_id === s.id);
       const { celle, extra } = disponiSettimana(us, colonne);
@@ -210,7 +220,6 @@
     });
     // ordine «per tipo»: sopra tutte le settimane della congregazione, sotto tutte quelle dei gruppi
     // gruppi «per gruppo»: un riquadro per gruppo (ora e luogo di solito, poi le date); per i nominati accanto a ogni data chi conduce
-    const perGruppo = perTipo && imp.gruppiVista === 'gruppo';
     const riquadriGruppi = () => {
       const slots = M.slots.slice().sort((a, b) => (a.data + ora(a.ora).padStart(5, '0')).localeCompare(b.data + ora(b.ora).padStart(5, '0')));
       const ids = gruppiIds.filter((g) => slots.some((x) => x.gruppi.indexOf(g) >= 0));
@@ -424,6 +433,6 @@
     P.app.querySelectorAll('.cm4 .pgm.com:not([data-adattato]), .cm4 .pgm.c27:not([data-adattato])').forEach((el) => { el.setAttribute('data-adattato', '1'); adattaNomi(el); });
   }).observe(P.app, { childList: true, subtree: true });
 
-  P.fogliCM = { carta, adattaNomi, conduttoriComitive, riquadri, standard, leggiLayout, formazioni, titoloFormazione, etichettaGruppi, coppiaDellaDomenica,
+  P.fogliCM = { carta, impaginazione, IMPAGINAZIONI, adattaNomi, conduttoriComitive, riquadri, standard, leggiLayout, formazioni, titoloFormazione, etichettaGruppi, coppiaDellaDomenica,
     SALA, MARGINI, ZONE, PARTI_PIEDE, MIN_SCALA, MAX_SCALA, day, ora, giornoSigla, titolo };
 })();
