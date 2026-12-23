@@ -1430,6 +1430,17 @@ function orarioTesto_(cal, sett, q) {
   return G[p[q].g] + (p[q].ora ? ' ' + p[q].ora : '');
 }
 
+/** Badge degli uscieri: misura (mm) e copie per compito. Senza v legge, con v salva. */
+function rep_badge(k, v) {
+  richiediAmbito_(k, 'reparti');
+  if (!v) return leggiImpostazione_('badge:uscieri', null);
+  const n = (x, a, b) => Math.min(b, Math.max(a, Number(x) || 0)), c = v.n || {};
+  const d = { w: n(v.w, 40, 190), h: n(v.h, 25, 270), n: {} };
+  ['COORD', 'ING', 'AUD', 'PAR'].forEach((x) => { d.n[x] = Math.round(n(c[x], 0, 20)); });
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { scriviImpostazione_('badge:uscieri', d); } finally { lock.releaseLock(); }
+  return d;
+}
 /** Salva la turnazione del mese (la pagina manda tutto lo stato, che resta piccolo). */
 function salvaReparti(k, mese, stato) {
   const io = richiediAmbito_(k, 'reparti');
