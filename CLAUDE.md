@@ -151,6 +151,13 @@ I dati delle persone stanno **solo** nel Foglio Google, mai nel repository (il r
 - La turnazione pubblicata porta con sé le pulizie di quel momento (`repartiDaPubblicare_`), anche se il Programma pulizie non è pubblicato.
 - Se chi è in servizio alle pulizie risulta assente a quell'adunanza, compare sempre un avviso.
 - I gruppi vengono dall'anagrafica; da gennaio 2027 possono cambiare.
+- **Pulizie generali della Sala** (scheda «Generali della Sala», Impostazione `sala:programma`, `SALA_BASE_`): ogni sabato una congregazione, sempre nell'ordine
+  Masseria · Provinciale · Monti · Trencia · Centro, con tre lavori a rotazione. Un sabato saltato fa scorrere i turni dopo; un cambio «solo questa settimana» no.
+  È l'**unica fonte della data** della nostra pulizia generale (dal 4 gen 2027): `conSala_` la mette nel programma pulizie quando si legge, non si salva nelle righe
+  (`gs` = gruppo ancora da scegliere: nelle immagini WhatsApp non la fa nessuno finché non si sceglie). Gruppo in `gg`: uno, o due scritti «A + B» (`gruppiGen_`).
+  Fogli: «Tutto l'anno» (un A4) e «Dettagliato» (4 pagine, lavori delle schede E-2/E-3). Sui fogli gli eventi compaiono **solo** se quel sabato la Sala non si usa
+  (assemblea, congresso); Commemorazione e altri eventi no.
+  Gruppo consigliato (`consigli`): chi ne ha fatte meno nell'anno, poi chi non la fa da più tempo, mai uno di turno dopo le adunanze quella settimana.
 
 ### Comitive
 - Equità rispetto alle disponibilità date sul totale del mese. Chi dà una sola disponibilità ha la priorità ed entra comunque.

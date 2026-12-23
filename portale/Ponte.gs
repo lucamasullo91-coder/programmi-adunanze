@@ -135,6 +135,8 @@ function og_guardaCome(...a) { return F_('og_guardaCome', a); }
 function og_pubblica(...a) { return F_('og_pubblica', a); }
 function wa_stato(...a) { return F_('wa_stato', a); }
 function wa_confermaReparti(...a) { return F_('wa_confermaReparti', a); }
+function sala_programma(...a) { return F_('sala_programma', a); }
+function sala_salva(...a) { return F_('sala_salva', a); }
 function pulizie(...a) { return F_('pulizie', a); }
 function pu_applica(...a) { return F_('pu_applica', a); }
 function salvaPulizia(...a) { return F_('salvaPulizia', a); }

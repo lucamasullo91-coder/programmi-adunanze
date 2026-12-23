@@ -106,7 +106,7 @@ function valori_(nome) {
   }
   return MEMO_[nome];
 }
-function dimentica_(nome) { delete MEMO_[nome]; if (nome === FOGLIO) { delete MEMO_.persone; delete MEMO_.sondaggi; delete MEMO_.tuttiNomi; delete MEMO_.colAbil; } if (nome === 'Sondaggi') delete MEMO_.sondaggi; if (nome === 'Impostazioni') { delete MEMO_.pulizie; delete MEMO_.postazioni; } if (nome === 'Discorsi') { delete MEMO_.discorsi; delete MEMO_.valDis; } if (nome === 'Impostazioni') { delete MEMO_.dsSchemi; delete MEMO_.valDis; } if (nome === 'Accessi') try { CacheService.getScriptCache().remove('accessi'); } catch (e) {} }
+function dimentica_(nome) { delete MEMO_[nome]; if (nome === FOGLIO) { delete MEMO_.persone; delete MEMO_.sondaggi; delete MEMO_.tuttiNomi; delete MEMO_.colAbil; } if (nome === 'Sondaggi') delete MEMO_.sondaggi; if (nome === 'Impostazioni') { delete MEMO_.sala; delete MEMO_.pulizie; delete MEMO_.postazioni; } if (nome === 'Discorsi') { delete MEMO_.discorsi; delete MEMO_.valDis; } if (nome === 'Impostazioni') { delete MEMO_.dsSchemi; delete MEMO_.valDis; } if (nome === 'Accessi') try { CacheService.getScriptCache().remove('accessi'); } catch (e) {} }
 
 /* ───────────────────────── Accessi ───────────────────────── */
 
@@ -2130,7 +2130,7 @@ function avvisoPulizie_(p, oggi, invia, foto) {
       if (i === f) t += '\n' + nome + ': ' + nomePul_(i);
       else [['I', i, 'infrasettimanale'], ['F', f, 'fine settimana']].forEach(([y, chi, et]) => { t += '\n' + nome + ' ' + (date[y] ? giornoIt_(date[y]).split(' ')[0] : et) + ': ' + nomePul_(chi); });
     });
-    if (e.gg || e.gd) t += '\n\n🧽 Pulizia generale' + (e.gd ? ' · ' + giornoIt_(e.gd) : '') + '\nGruppo: ' + String(e.gg || '—').toUpperCase() + '\nCoordinatore: ' + nomePul_(e.gc) + (e.gr ? '\nReferente: ' + nomePul_(e.gr) : '');
+    if (e.gg || e.gd) t += '\n\n🧽 Pulizia generale' + (e.gd ? ' · ' + giornoIt_(e.gd) : '') + '\n' + (gruppiGen_(e).length > 1 ? 'Gruppi: ' : 'Gruppo: ') + String(e.gg || (e.gs ? 'da scegliere' : '—')).toUpperCase() + '\nCoordinatore: ' + nomePul_(e.gc) + (e.gr ? '\nReferente: ' + nomePul_(e.gr) : '');
     invia(t);
     const conf = confermeRepartiWA_()[oggi] || {}, png = conf.png || {}, testi = conf.testi || {};
     if (png.pul) foto(png.pul, 'Pulizie · settimana dal ' + giornoIt_(oggi).replace(/^lunedì /, ''));
@@ -2138,7 +2138,7 @@ function avvisoPulizie_(p, oggi, invia, foto) {
     const io = persone_().find((x) => x.id === p.getProperty('IO_ID'));
     const mio = io && io.gruppo ? io.gruppo : '';
     const uguale = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
-    if (mio && (gruppiPul_(e).some((g) => uguale(g, mio)) || uguale(e.gg, mio))) {
+    if (mio && (gruppiPul_(e).some((g) => uguale(g, mio)) || gruppiGen_(e).some((g) => uguale(g, mio)))) {
       const g = Object.keys(png).map((x) => /^pul([AC])\|(.+)$/.exec(x)).filter((m) => m && uguale(m[2], mio));
       const a = g.find((m) => m[1] === 'A'), c = g.find((m) => m[1] === 'C');
       if (a) foto(png[a[0]], 'Per il gruppo ' + mio + ' · immagine completa');
@@ -2361,7 +2361,7 @@ function pubblica(k, tipo, mese) {
   const quando = iso_(new Date());
   let dati;
   if (tipo === 'pulizie') {
-    dati = leggiImpostazione_('pulizie:' + mese.slice(0, 4), null);
+    dati = programmaPulizie_(Number(mese.slice(0, 4)), false);
     if (!dati) throw new Error('Il programma pulizie di quest\'anno è ancora vuoto.');
   } else if (tipo === 'reparti' || tipo === 'comitive') {
     dati = tipo === 'reparti' ? repartiDaPubblicare_(mese) : leggiImpostazione_(tipo + ':' + mese, null);
@@ -2388,7 +2388,7 @@ function statoPubblicazione(k, tipo, mese) {
   if (!p) return { pubblicato: false };
   let cambiato = false;
   try {
-    if (tipo === 'pulizie') cambiato = JSON.stringify(leggiImpostazione_('pulizie:' + mese.slice(0, 4), null)) !== JSON.stringify(p.dati);
+    if (tipo === 'pulizie') cambiato = JSON.stringify(programmaPulizie_(Number(mese.slice(0, 4)), false)) !== JSON.stringify(p.dati);
     else if (tipo === 'comitive') { const cur = leggiImpostazione_('comitive:' + mese, null) || {}; cur.dom = domenicheMese_(mese); cambiato = JSON.stringify(cur) !== JSON.stringify(p.dati); }
     else if (tipo === 'reparti') cambiato = JSON.stringify(p.dati.conPulizie ? repartiDaPubblicare_(mese) : leggiImpostazione_(tipo + ':' + mese, null)) !== JSON.stringify(p.dati);
     else if (tipo !== 'espositori') cambiato = JSON.stringify(snapshotProgrammi_(mese, PUB_TIPI_[tipo])) !== JSON.stringify(p.dati);
@@ -3005,7 +3005,7 @@ function pulizieGruppiWA_(lunedi, ads, grp, nome) {
   if (!e || !grp || !grp.length) return [];
   const tutti = grp.indexOf('*') >= 0, uguale = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
   const ad = ads.map((a) => ({ tipo: a.tipo, data: a.data, ora: a.ora || '' })).sort((a, b) => (a.data < b.data ? -1 : 1));
-  const gen = e.gg || e.gd || e.gc || e.gr, turno = gruppiPul_(e), genDi = e.gg ? [e.gg] : gen ? turno : []; // pulizia generale senza gruppo = la fanno i gruppi della settimana
+  const gen = e.gg || e.gd || e.gc || e.gr, turno = gruppiPul_(e), genDi = e.gg ? gruppiGen_(e) : gen && !e.gs ? turno : []; // senza gruppo = i gruppi della settimana; data presa dal programma della Sala e gruppo non scelto = ancora nessuno
   const di = (x, t) => nome(pulA_(e, x, t === 'INFRA' ? 'I' : 'F')), sett = (x) => (pulA_(e, x, 'I') === pulA_(e, x, 'F') ? nome(pulA_(e, x, 'I')) : null);
   const out = [];
   turno.concat(genDi).filter((g, i, a) => g && a.findIndex((x) => uguale(x, g)) === i).forEach((g) => {
@@ -3111,8 +3111,79 @@ function programmaPulizie_(anno, pubblicato) {
   MEMO_.pulizie = MEMO_.pulizie || {};
   const k = anno + (pubblicato ? 'p' : '');
   if (MEMO_.pulizie[k] !== undefined) return MEMO_.pulizie[k];
-  const x = pubblicato ? (leggiImpostazione_('pub:pulizie:' + anno + '-09', null) || {}).dati : leggiImpostazione_('pulizie:' + anno, null);
+  const x = pubblicato ? (leggiImpostazione_('pub:pulizie:' + anno + '-09', null) || {}).dati : conSala_(leggiImpostazione_('pulizie:' + anno, null), anno);
   return MEMO_.pulizie[k] = x || null;
+}
+/* ── Pulizie generali della Sala del Regno ──
+ * Il sabato le congregazioni che usano la Sala la puliscono a turno, sempre nello stesso ordine; a rotazione cambiano anche i lavori.
+ * Impostazione sala:programma: cong (ordine), nostra, inizio (primo sabato della rotazione), dal (da quando la data della nostra pulizia
+ * generale si legge da qui), salta { sabato: motivo } = nessuna pulizia, il turno passa al sabato dopo; cambi { sabato: { c, d } } = solo
+ * quel sabato un'altra congregazione (c) o un altro giorno della stessa settimana (d), la rotazione non si sposta.
+ * È l'unica fonte della data: nel Programma pulizie si scrivono solo gruppo, ora e incaricati. */
+const SALA_BASE_ = { cong: ['Masseria', 'Provinciale', 'Monti', 'Trencia', 'Centro'], nostra: 'Trencia', inizio: '2026-01-03', dal: '2027-01-04',
+  salta: { '2026-01-10': 'Assemblea di circoscrizione', '2026-07-18': 'Congresso di zona', '2027-01-02': 'Assemblea di circoscrizione', '2027-07-10': 'Congresso di zona' }, cambi: {} };
+const SALA_LAVORI_ = 3; // sale e podio, deposito, acustica + mensili
+function programmaSala_() { return MEMO_.sala = MEMO_.sala || Object.assign({}, SALA_BASE_, leggiImpostazione_('sala:programma', {})); }
+/** Tutti i sabati di un anno solare: { sab, data, c, l } oppure { sab, salta: motivo }. */
+function turniSala_(anno) {
+  const P = programmaSala_(), out = []; let i = 0;
+  for (let d = P.inizio; d <= anno + '-12-31'; d = piu_(d, 7)) {
+    const via = P.salta[d], cb = P.cambi[d] || {}, suo = d.slice(0, 4) === String(anno);
+    if (via !== undefined) { if (suo) out.push({ sab: d, salta: via || 'Nessuna pulizia' }); continue; }
+    if (suo) { const t = { sab: d, data: cb.d || d, c: cb.c || P.cong[i % P.cong.length], l: i % SALA_LAVORI_ }; if (cb.c || cb.d) t.cambio = true; out.push(t); }
+    i++;
+  }
+  return out;
+}
+/** I nostri turni: { lunedì: turno }, dall'inizio della lettura automatica. */
+function nostriSala_(anno) {
+  const P = programmaSala_(), out = {};
+  [anno, anno + 1].forEach((y) => turniSala_(y).forEach((t) => { const l = piu_(t.sab, -5); if (t.c === P.nostra && l >= P.dal) out[l] = t; }));
+  return out;
+}
+/** Il programma pulizie con la data della pulizia generale presa dal programma della Sala (gs = gruppo ancora da scegliere). */
+function conSala_(x, anno) {
+  if (!x) return x;
+  const righe = Object.assign({}, x.righe), sett = lunediAnno_(Number(anno)), n = nostriSala_(Number(anno));
+  Object.keys(n).forEach((l) => { if (sett.indexOf(l) < 0) return; const e = righe[l] = Object.assign({}, righe[l], { gd: n[l].data }); if (!e.gg) e.gs = true; });
+  return Object.assign({}, x, { righe: righe });
+}
+/** I gruppi della pulizia generale: uno, o due scritti «A + B». */
+function gruppiGen_(e) { return String((e && e.gg) || '').split('+').map((x) => x.trim()).filter(Boolean); }
+/** Il programma della Sala per la pagina: i sabati dell'anno e, per il programma pulizie, i nostri turni. */
+function salaPagina_(annoT) { const P = programmaSala_(); return { cong: P.cong, nostra: P.nostra, dal: P.dal, nostri: nostriSala_(annoT) }; }
+function sala_programma(k, anno) {
+  const io = richiedi_(k);
+  if (!puoPulizie_(io)) throw new Error('Il programma pulizie lo compila il coordinatore del reparto Pulizie.');
+  anno = Number(anno);
+  if (!(anno >= 2026 && anno <= 2040)) throw new Error('Anno non valido.');
+  const P = programmaSala_(), sp = {};
+  (leggiImpostazione_('calendario', CALENDARIO_BASE_).speciali || []).forEach((x) => { if (x.adunanze === false) sp[piu_(x.lunedi, 5)] = x.nome; });
+  return { anno: anno, oggi: oggi_(), cong: P.cong, nostra: P.nostra, turni: turniSala_(anno), eventi: sp };
+}
+/** Un sabato: cosa = 'salta' (v = motivo), 'cambia' (v = { c, d }) oppure 'normale' (torna alla rotazione). */
+function sala_salva(k, anno, sab, cosa, v) {
+  const io = richiedi_(k);
+  if (!puoPulizie_(io)) throw new Error('Il programma pulizie lo compila il coordinatore del reparto Pulizie.');
+  sab = String(sab);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(sab) || d_(sab).getUTCDay() !== 6) throw new Error('Sabato non valido.');
+  if (sab < oggi_()) throw new Error('Le pulizie già fatte non si cambiano.');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    dimentica_('Impostazioni');
+    const P = programmaSala_(), nuovo = JSON.parse(JSON.stringify(P));
+    delete nuovo.salta[sab]; delete nuovo.cambi[sab];
+    if (cosa === 'salta') nuovo.salta[sab] = String(v || '').trim().slice(0, 60);
+    else if (cosa === 'cambia') {
+      const c = {};
+      if (v && v.c) { if (P.cong.indexOf(v.c) < 0) throw new Error('Congregazione non valida.'); c.c = v.c; }
+      if (v && v.d && v.d !== sab) { if (!/^\d{4}-\d{2}-\d{2}$/.test(v.d) || v.d < piu_(sab, -5) || v.d > piu_(sab, 1)) throw new Error('Il giorno deve essere della stessa settimana (da lunedì a domenica).'); c.d = v.d; }
+      if (Object.keys(c).length) nuovo.cambi[sab] = c;
+    } else if (cosa !== 'normale') throw new Error('Richiesta non valida.');
+    scriviImpostazione_('sala:programma', nuovo);
+  } finally { lock.releaseLock(); }
+  registroUnaVolta_(io, 'pulizie', 'programma pulizie generali della Sala modificato');
+  return sala_programma(k, anno);
 }
 function puliziaSettimana_(lunedi, pubblicato) { const x = programmaPulizie_(annoTeocratico_(lunedi), pubblicato); return x && x.righe && x.righe[lunedi] || null; }
 /** I gruppi di turno in una settimana: uno (g) o due insieme (g, g2). Il testo «Agnello + Muto» è quello di fogli e turnazione. */
@@ -3173,7 +3244,7 @@ function pulizie(k, anno) {
   });
   const abil = abilitazioniReparti_(), di = (inc) => { const ids = {}; abil.forEach((x) => { if (x.incarico_id === inc) ids[x.persona_id] = true; }); return ids; };
   const coord = di('PUL_COORD'), ref = di('PUL_REF');
-  let x = programmaPulizie_(anno, false) || { righe: {} };
+  let x = leggiImpostazione_('pulizie:' + anno, null) || { righe: {} }; // come è scritto: le date della Sala vanno a parte (sala)
   // la prima volta: porto qui le pulizie già scritte nella turnazione reparti (così non si perde niente)
   const lun = lunediAnno_(anno), nuove = {};
   for (let m = 0; m < 12; m++) {
@@ -3196,7 +3267,7 @@ function pulizie(k, anno) {
   const fratelli = persone_().filter((p) => p.sesso === 'Uomo').map((p) => ({ id: p.id, nome: p.n, cognome: p.cognome, gruppo: p.gruppo, coord: !!coord[p.id], ref: !!ref[p.id] }))
     .sort((a, b) => (a.cognome + a.nome).localeCompare(b.cognome + b.nome, 'it'));
   return { anno: anno, oggi: oggi, settimane: lunediAnno_(anno).map((l) => ({ lunedi: l, al: piu_(l, 6), speciale: speciali[l] || null, ad: date[l] || {} })),
-    turnazione: true, imp: x.imp || null, righe: x.righe || {}, assenti: assentiSettimane_(cal, anno), gruppi: gruppiServizio_(), fratelli: fratelli, cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), luca: !!io.tutto };
+    sala: salaPagina_(anno), turnazione: true, imp: x.imp || null, righe: x.righe || {}, assenti: assentiSettimane_(cal, anno), gruppi: gruppiServizio_(), fratelli: fratelli, cong: leggiImpostazione_('nomeCongregazione', 'Napoli Pianura Trencia'), luca: !!io.tutto };
 }
 /** Per ogni settimana (lunedì) chi è assente a un'adunanza e in quali date: assenze segnate nella turnazione,
  * periodi «dal… al…» e risposte al sondaggio. Solo dal mese scorso a tre mesi avanti (gli altri non servono e costano). */
